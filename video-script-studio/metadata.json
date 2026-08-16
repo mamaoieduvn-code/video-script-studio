@@ -1,0 +1,6 @@
+{
+  "name": "Video Script Studio",
+  "description": "Công cụ biến ý tưởng thành kịch bản video và bộ prompt văn bản chuẩn cho AI tạo ảnh & video (Midjourney, Kling, Luma, Runway...)",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

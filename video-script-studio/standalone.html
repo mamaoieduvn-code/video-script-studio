@@ -1,0 +1,3344 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>AI Studio - Tạo Video Script & Prompt</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%234F46E5'/><path d='M30 30h40v40H30z' fill='none' stroke='%23ffffff' stroke-width='6'/><path d='M45 40l20 10-20 10V40z' fill='%23ffffff'/><path d='M75 25l3-6 6-3-6-3-3-6-3 6-6 3 6 3z' fill='%23F59E0B'/></svg>" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React & React DOM (Primary: cdnjs, Fallback: jsdelivr, unpkg) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script>window.React || document.write('<script src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"><\/script>')</script>
+  <script>window.React || document.write('<script src="https://unpkg.com/react@18/umd/react.production.min.js"><\/script>')</script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script>window.ReactDOM || document.write('<script src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"><\/script>')</script>
+  <script>window.ReactDOM || document.write('<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"><\/script>')</script>
+
+  <!-- Babel for JSX (Primary: cdnjs, Fallback: jsdelivr, unpkg) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.6/babel.min.js"></script>
+  <script>window.Babel || document.write('<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7/babel.min.js"><\/script>')</script>
+  <script>window.Babel || document.write('<script src="https://unpkg.com/@babel/standalone/babel.min.js"><\/script>')</script>
+  <style>
+    html, body, #root {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+      box-sizing: border-box;
+    }
+    /* Custom Scrollbar and Animations */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen font-sans antialiased selection:bg-indigo-500 selection:text-white w-full max-w-full overflow-x-hidden">
+  <div id="root">
+    <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; padding:2rem; text-align:center; background:#0f172a; color:#cbd5e1; font-family:sans-serif;">
+      <div style="width:40px; height:40px; border:3px solid #6366f1; border-top-color:transparent; border-radius:50%; animation:spin 1s linear infinite; margin-bottom:1rem;"></div>
+      <style>@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }</style>
+      <h2 style="font-size:1.125rem; font-weight:700; color:#fff; margin-bottom:0.5rem;">Đang khởi chạy Video Script Studio...</h2>
+      <p style="font-size:0.875rem; color:#94a3b8; max-width:500px; line-height:1.5;">
+        Nếu trang không hiển thị giao diện sau vài giây, vui lòng kiểm tra kết nối mạng Internet để trình duyệt nạp thư viện React từ CDN.
+      </p>
+    </div>
+  </div>
+
+  <script type="text/plain" id="app-source">
+    const { useState, useEffect, useRef } = React;
+
+    // --- LOCAL STORAGE API KEY MANAGEMENT ---
+    function getStoredApiKey() {
+      try {
+        return (localStorage.getItem('gemini_api_key') || '').trim();
+      } catch (e) {
+        console.warn('LocalStorage not available:', e);
+        return '';
+      }
+    }
+    function saveApiKey(key) {
+      const trimmed = (key || '').trim();
+      try {
+        if (trimmed) {
+          localStorage.setItem('gemini_api_key', trimmed);
+        } else {
+          localStorage.removeItem('gemini_api_key');
+        }
+      } catch (e) {
+        console.warn('LocalStorage save failed:', e);
+      }
+    }
+    function getEffectiveApiKey() {
+      return getStoredApiKey();
+    }
+    function setSessionApiKey(key) {
+      saveApiKey(key);
+    }
+
+    const SAMPLE_IDEAS = [
+      {
+        title: "🎧 Review Tai nghe chống ồn",
+        category: "Sản phẩm",
+        hasProduct: true,
+        description: "Video review tai nghe không dây chống ồn chủ động trong tình huống văn phòng ồn ào và chuyến xe buýt giờ cao điểm.",
+      },
+      {
+        title: "🍰 Tiệm bánh ngọt khởi nghiệp",
+        category: "Câu chuyện",
+        hasProduct: true,
+        description: "Câu chuyện truyền cảm hứng của cô gái trẻ vượt qua thử thách để tự tay làm ra những chiếc bánh ngọt thơm lừng tại tiệm bánh riêng.",
+      },
+      {
+        title: "☕ Vlog Cà phê phong cách Địa Trung Hải",
+        category: "Vlog / LIFESTYLE",
+        hasProduct: false,
+        description: "Một ngày dạo quanh không gian quán cà phê phong cách Santorini ngập tràn ánh nắng, thưởng thức bánh pastry cùng bạn thân.",
+      },
+      {
+        title: "🚀 Phim viễn tưởng Điệp viên thời gian",
+        category: "Phim ngắn AI",
+        hasProduct: false,
+        description: "Phim ngắn kịch tính về điệp viên du hành thời gian trở về quá khứ tìm lại chìa khóa bí mật giải cứu trái đất.",
+      },
+      {
+        title: "🍳 Nồi chiên không dầu 15 phút",
+        category: "Gia dụng",
+        hasProduct: true,
+        description: "Trải nghiệm unbox và nấu bữa tối giòn rụm thơm ngon bằng nồi chiên không dầu thông minh cho gia đình trẻ bận rộn.",
+      },
+    ];
+
+    const VISUAL_STYLES = [
+      { id: "Hiện thực", name: "Hiện thực (Photorealistic)", promptTag: "Photorealistic, highly detailed 8k, natural studio lighting, ultra-realistic texture" },
+      { id: "Điện ảnh 35mm", name: "Điện ảnh (Cinematic 35mm)", promptTag: "Cinematic film still, 35mm lens, moody lighting, shallow depth of field, blockbuster movie aesthetic" },
+      { id: "Hoạt hình 3D", name: "Hoạt hình 3D (Pixar/Disney)", promptTag: "3D animation style, Pixar inspired, smooth textures, vibrant color palette, expressiveness" },
+      { id: "Anime Nhật Bản", name: "Anime / Manga", promptTag: "Makoto Shinkai style anime, detailed hand-drawn aesthetic, dramatic skies, expressive eyes" },
+      { id: "Cyberpunk", name: "Cyberpunk Neon", promptTag: "Cyberpunk aesthetic, glowing neon lights, futuristic city rain reflections, high tech dark visual" },
+      { id: "Chân dung Studio", name: "Chân dung Studio", promptTag: "Professional studio portrait, rembrandt lighting, sharp focus, clean backdrop" },
+      { id: "Vintage 90s", name: "Vintage / Retro 90s", promptTag: "90s nostalgic film photo, subtle film grain, warm muted tones, retro vibe" },
+    ];
+
+    const ASPECT_RATIOS = [
+      { value: "9:16", label: "9:16 (TikTok, Reels, Shorts)", desc: "Khung hình dọc tiêu chuẩn cho video ngắn" },
+      { value: "16:9", label: "16:9 (YouTube, TV, PC)", desc: "Khung hình ngang truyền thống" },
+      { value: "1:1", label: "1:1 (Instagram Square)", desc: "Khung hình vuông cân đối" },
+      { value: "4:3", label: "4:3 (Màn ảnh cổ điển)", desc: "Khung hình vuông chuẩn điện ảnh xưa" },
+    ];
+
+    // --- GEMINI DIRECT CLIENT CALL (lib/clientGemini.ts & server.ts logic) ---
+    async function callGeminiJson(promptText, imageBase64 = null, systemInstructionText = null) {
+      const apiKey = getEffectiveApiKey();
+      if (!apiKey) {
+        throw new Error('Chưa có Gemini API Key. Vui lòng bấm vào biểu tượng 🔑 ở góc trên bên phải để nhập API Key.');
+      }
+
+      const models = ['gemini-3.6-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
+      let lastError = null;
+
+      for (const model of models) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey.trim()}`;
+
+          const parts = [];
+          if (imageBase64) {
+            const match = imageBase64.match(/^data:(image\/[a-zA-Z0-9\+\-\.]+);base64,(.+)$/);
+            if (match) {
+              parts.push({
+                inlineData: {
+                  mimeType: match[1],
+                  data: match[2],
+                },
+              });
+            }
+          }
+          parts.push({ text: promptText });
+
+          const requestBody = {
+            contents: [{ parts }],
+            generationConfig: {
+              temperature: 0.7,
+              responseMimeType: 'application/json',
+            },
+          };
+
+          if (systemInstructionText) {
+            requestBody.systemInstruction = {
+              parts: [{ text: systemInstructionText }],
+            };
+          }
+
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(requestBody),
+          });
+
+          if (!res.ok) {
+            const errorJson = await res.json().catch(() => ({}));
+            const errMsg = errorJson.error?.message || `Lỗi HTTP ${res.status}`;
+            throw new Error(errMsg);
+          }
+
+          const data = await res.json();
+          const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!rawText) {
+            throw new Error(`[${model}] Phản hồi từ Gemini không có nội dung văn bản.`);
+          }
+
+          let cleaned = rawText.trim();
+          if (cleaned.startsWith('```json')) {
+            cleaned = cleaned.replace(/^```json\s*/i, '').replace(/\s*```$/, '');
+          } else if (cleaned.startsWith('```')) {
+            cleaned = cleaned.replace(/^```\s*/, '').replace(/\s*```$/, '');
+          }
+
+          return JSON.parse(cleaned);
+        } catch (err) {
+          lastError = err;
+          console.warn(`Attempt with ${model} failed:`, err);
+        }
+      }
+
+      const errStr = String(lastError?.message || lastError || '');
+      if (errStr.includes('429') || errStr.includes('RESOURCE_EXHAUSTED') || errStr.includes('Quota exceeded') || errStr.includes('limit: 20')) {
+        throw new Error('Lượt gọi AI miễn phí tạm thời quá tải (Quota limit 429). Vui lòng thử lại sau 30-60 giây hoặc nhấn biểu tượng 🔑 ở góc trên bên phải để nhập API Key Gemini cá nhân của bạn.');
+      }
+
+      throw lastError || new Error('Không thể kết nối đến Gemini API. Vui lòng thử lại.');
+    }
+
+    // Generate Random Idea
+    async function generateRandomIdeaClient(genre) {
+      const customApiKey = getStoredApiKey();
+      const currentGenre = genre || "Lãng mạn, ngôn tình, ngọt ngào";
+      try {
+        const res = await fetch('/api/generate-random-idea', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ genre: currentGenre, customApiKey }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.idea) return data.idea;
+        }
+      } catch (err) {
+        console.warn('Server endpoint /api/generate-random-idea failed, falling back to client call:', err);
+      }
+
+      const promptText = `Hãy đóng vai nhà sáng tạo nội dung, tự tạo 1 ý tưởng kịch bản video ngắn độc đáo thuộc thể loại ${currentGenre} dưới 50 từ. Ý tưởng mới mẻ, tự nhiên, không nhồi từ khóa.
+
+### CẤU TRÚC JSON ĐẦU RA
+{
+  "idea": "Ý tưởng kịch bản video..."
+}`;
+      const result = await callGeminiJson(promptText);
+      return result.idea || '';
+    }
+
+    // 1. Generate Script
+    async function generateScriptClient(params) {
+      const { idea, hasProduct, productImage, isRegenerate } = params;
+      const promptText = `
+### DỮ LIỆU ĐẦU VÀO
+- Ý tưởng gốc: "${idea}"
+- Sản phẩm đính kèm: ${hasProduct ? "Có sản phẩm xuất hiện trong video." : "Không có."} ${hasProduct && productImage ? "(Có ảnh sản phẩm)." : ""}
+${isRegenerate ? "- YÊU CẦU LÀM MỚI: Viết cốt truyện & tuyến nhân vật MỚI HOÀN TOÀN so với kịch bản cũ, bám sát ý tưởng gốc." : ""}
+
+### NHIỆM VỤ
+1. Tiêu đề (title): Tên dự án hấp dẫn, ngắn gọn.
+2. Nhân vật (characters): Khai báo danh sách nhân vật (id, name, age, role, appearance [mô tả chi tiết khuôn mặt, dáng người, kiểu tóc, trang phục], personality).
+3. Kịch bản văn xuôi (scriptNarrative): Viết văn bản tường thuật dưới dạng câu chuyện ngắn truyền cảm, phân đoạn nhịp nhàng. BẮT BUỘC tuân thủ:
+   - Tự động ngắt đoạn (thêm 2 lần xuống dòng \n\n) khi thay đổi diễn biến, hành động hoặc bối cảnh.
+   - Mỗi lời thoại BẮT BUỘC nằm riêng trên một dòng, đặt trong dấu ngoặc kép "...", không viết liền vào đoạn văn chính.
+   - Mỗi đoạn văn bản không quá 3-4 câu.
+   - Trả về Plain Text thuần túy chứa ký tự \n\n, KHÔNG chèn thẻ HTML (<p>, <br>).
+4. Cảnh phim (scenes): Phân chia kịch bản thành danh sách cảnh (sceneNumber, title, location, charactersPresent, summary, dialogueAndAction).
+
+### CẤU TRÚC JSON ĐẦU RA
+{
+  "title": "Tên dự án",
+  "characters": [
+    {
+      "id": "char_1",
+      "name": "Tên nhân vật",
+      "age": "25",
+      "role": "Vai chính",
+      "appearance": "Mô tả ngoại hình...",
+      "personality": "Tính cách..."
+    }
+  ],
+  "scriptNarrative": "Kịch bản văn xuôi liền mạch...",
+  "scenes": [
+    {
+      "id": "scene_1",
+      "sceneNumber": 1,
+      "title": "Tiêu đề cảnh",
+      "location": "Địa điểm",
+      "charactersPresent": ["Tên nhân vật"],
+      "summary": "Tóm tắt cảnh",
+      "dialogueAndAction": "Lời thoại và hành động"
+    }
+  ]
+}
+`;
+      const result = await callGeminiJson(promptText, productImage);
+      if (result.characters) {
+        result.characters = result.characters.map((c, index) => ({
+          id: c.id || `char_${index + 1}`,
+          name: c.name || `Nhân vật ${index + 1}`,
+          age: c.age || "25 tuổi",
+          role: c.role || "Chính",
+          appearance: c.appearance || "",
+        }));
+      }
+      if (result.scenes) {
+        result.scenes = result.scenes.map((s, index) => ({
+          id: s.id || `scene_${index + 1}`,
+          sceneNumber: s.sceneNumber || index + 1,
+          title: s.title || `Cảnh ${index + 1}`,
+          location: s.location || "Địa điểm",
+          charactersPresent: Array.isArray(s.charactersPresent) ? s.charactersPresent : [],
+          summary: s.summary || "",
+          dialogueAndAction: s.dialogueAndAction || "",
+        }));
+      }
+      return result;
+    }
+
+    // 2. Refine Script
+    async function refineScriptClient(params) {
+      const { currentData, userRequest } = params;
+      const promptText = `
+Kịch bản hiện tại:
+${JSON.stringify(currentData, null, 2)}
+
+Yêu cầu chỉnh sửa:
+"${userRequest}"
+
+Nhiệm vụ: Cập nhật kịch bản theo yêu cầu người dùng, giữ nguyên định dạng JSON (title, characters, scriptNarrative, scenes).
+- Kịch bản văn xuôi (scriptNarrative) BẮT BUỘC lưu dưới dạng Plain Text với khoảng ngắt đoạn \n\n rõ ràng (mỗi đoạn 3-4 câu), mỗi lời thoại nằm riêng trên một dòng trong ngoặc kép "...". KHÔNG chèn thẻ HTML.
+`;
+      const result = await callGeminiJson(promptText);
+      if (result.characters) {
+        result.characters = result.characters.map((c, index) => ({
+          id: c.id || `char_${index + 1}`,
+          name: c.name,
+          age: c.age || "",
+          role: c.role || "",
+          appearance: c.appearance,
+        }));
+      }
+      if (result.scenes) {
+        result.scenes = result.scenes.map((s, index) => ({
+          id: s.id || `scene_${index + 1}`,
+          sceneNumber: s.sceneNumber || index + 1,
+          title: s.title || `Cảnh ${index + 1}`,
+          location: s.location || "",
+          charactersPresent: Array.isArray(s.charactersPresent) ? s.charactersPresent : [],
+          summary: s.summary || "",
+          dialogueAndAction: s.dialogueAndAction || "",
+        }));
+      }
+      return result;
+    }
+
+    // Helper to remove Vietnamese diacritics / tones
+    function removeVietnameseTones(str) {
+      if (!str) return '';
+      return str
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D');
+    }
+
+    function cleanPromptSpacing(str) {
+      if (!str) return '';
+      return str
+        .replace(/\s+/g, ' ')
+        .replace(/,\s*,/g, ',')
+        .replace(/\.\s*\./g, '.')
+        .replace(/,\s*\./g, '.')
+        .replace(/\s+([,\.:])/g, '$1')
+        .trim();
+    }
+
+    function cleanPromptRedundanciesEn(str) {
+      if (!str) return '';
+      return str
+        .replace(/,?\s*no\s+props?/gi, '')
+        .replace(/,?\s*no\s+watermarks?\s*(,?\s*no\s+logos?)?/gi, '')
+        .replace(/,?\s*no\s+logos?/gi, '')
+        .replace(/,?\s*no\s+text/gi, '');
+    }
+
+    function cleanPromptRedundanciesVi(str) {
+      if (!str) return '';
+      return str
+        .replace(/,?\s*không\s+đạo\s+cụ/gi, '')
+        .replace(/,?\s*không\s+watermark\s*(,?\s*không\s+logo)?/gi, '')
+        .replace(/,?\s*không\s+logo/gi, '')
+        .replace(/,?\s*không\s+chữ/gi, '');
+    }
+
+    function extractAppearanceOnlyEn(promptText, charObj) {
+      if (!promptText) {
+        return charObj?.appearance || charObj?.description || '';
+      }
+
+      let text = promptText;
+      text = text.replace(/Style:.*$/i, '').replace(/--ar.*$/i, '');
+      text = text.replace(/with a clear text label under (their )?feet displaying "[^"]*"/gi, '');
+      text = text.replace(/with a clear text label under (their )?feet displaying [^\.,]*/gi, '');
+      text = text.replace(/with a clear text label under (their )?feet/gi, '');
+      text = text.replace(/with (a )?text label under (their )?feet/gi, '');
+      text = text.replace(/text label under (their )?feet/gi, '');
+      text = text.replace(/Each character has a clear text label under their feet displaying their name: [^\.]*\.?/gi, '');
+      text = text.replace(/A-pose,?\s*full body character reference sheet,?\s*neutral relaxed expression/gi, '');
+      text = text.replace(/A-pose,?\s*full body character reference sheet/gi, '');
+      text = text.replace(/full body character reference sheet/gi, '');
+      text = text.replace(/character reference sheet/gi, '');
+      text = text.replace(/A-pose/gi, '');
+      text = text.replace(/neutral relaxed expression/gi, '');
+      text = text.replace(/neutral expression/gi, '');
+      text = text.replace(/plain solid white studio background/gi, '');
+      text = text.replace(/plain white studio background/gi, '');
+      text = text.replace(/plain solid white background/gi, '');
+      text = text.replace(/plain white background/gi, '');
+      text = text.replace(/studio background/gi, '');
+      text = text.replace(/white background/gi, '');
+      text = cleanPromptRedundanciesEn(text);
+      text = cleanPromptSpacing(text);
+      text = text.replace(/^[\s,.\:-]+/, '').replace(/[\s,.\:-]+$/, '');
+
+      if (!text && charObj) {
+        text = charObj.appearance || charObj.description || '';
+      }
+
+      return text;
+    }
+
+    function extractAppearanceOnlyVi(promptTextVi, charObj) {
+      if (!promptTextVi) {
+        return charObj?.appearance || charObj?.description || '';
+      }
+
+      let text = promptTextVi;
+      text = text.replace(/Phong cách:.*$/i, '').replace(/--ar.*$/i, '');
+      text = text.replace(/dưới chân có in nhãn tên "[^"]*"/gi, '');
+      text = text.replace(/dưới chân có in nhãn tên [^\.,]*/gi, '');
+      text = text.replace(/dưới chân có in nhãn tên/gi, '');
+      text = text.replace(/có in nhãn tên "[^"]*"/gi, '');
+      text = text.replace(/có in nhãn tên [^\.,]*/gi, '');
+      text = text.replace(/có in nhãn tên/gi, '');
+      text = text.replace(/Dưới chân mỗi nhân vật có in nhãn tên rõ ràng: [^\.]*\.?/gi, '');
+      text = text.replace(/dưới chân mỗi nhân vật có in nhãn tên rõ ràng: [^\.]*\.?/gi, '');
+      text = text.replace(/có in nhãn tên rõ ràng: [^\.]*\.?/gi, '');
+      text = text.replace(/có nhãn tên rõ ràng: [^\.]*\.?/gi, '');
+      text = text.replace(/Tư thế A-pose,?\s*ảnh tham chiếu (nhân vật )?toàn thân,?\s*biểu cảm trung tính thư giãn/gi, '');
+      text = text.replace(/Tư thế A-pose,?\s*ảnh tham chiếu (nhân vật )?toàn thân/gi, '');
+      text = text.replace(/ảnh tham chiếu (nhân vật )?toàn thân/gi, '');
+      text = text.replace(/Tư thế A-pose/gi, '');
+      text = text.replace(/A-pose/gi, '');
+      text = text.replace(/biểu cảm trung tính thư giãn/gi, '');
+      text = text.replace(/biểu cảm trung tính/gi, '');
+      text = text.replace(/phông nền trắng trơn studio/gi, '');
+      text = text.replace(/phông nền trắng trơn/gi, '');
+      text = text.replace(/phông nền trắng/gi, '');
+      text = cleanPromptRedundanciesVi(text);
+      text = cleanPromptSpacing(text);
+      text = text.replace(/^[\s,.\:-]+/, '').replace(/[\s,.\:-]+$/, '');
+
+      if (!text && charObj) {
+        text = charObj.appearance || charObj.description || '';
+      }
+
+      return text;
+    }
+
+    function formatIndividualPrompt(ind, includeNameTags, idx = 0) {
+      const rawName = ind.characterName || `Nhân vật ${idx + 1}`;
+      const cleanName = removeVietnameseTones(rawName);
+
+      let promptEn = ind.prompt || '';
+      let promptVi = ind.promptVi || '';
+
+      promptEn = cleanPromptRedundanciesEn(promptEn);
+      promptVi = cleanPromptRedundanciesVi(promptVi);
+
+      const tagTextEn = `with a clear text label under feet displaying "${cleanName}"`;
+      const tagTextVi = `dưới chân có in nhãn tên "${cleanName}"`;
+
+      if (includeNameTags) {
+        if (/with a clear text label under feet displaying "[^"]*"/i.test(promptEn)) {
+          promptEn = promptEn.replace(/with a clear text label under feet displaying "[^"]*"/gi, tagTextEn);
+        } else if (/plain white background/i.test(promptEn)) {
+          promptEn = promptEn.replace(/plain white background/i, `plain white background ${tagTextEn}`);
+        } else if (/Style:/i.test(promptEn)) {
+          promptEn = promptEn.replace(/Style:/i, `${tagTextEn}. Style:`);
+        } else if (/--ar/i.test(promptEn)) {
+          promptEn = promptEn.replace(/--ar/i, `${tagTextEn}, --ar`);
+        } else {
+          promptEn = `${promptEn.trim()} ${tagTextEn}.`;
+        }
+
+        if (/dưới chân có in nhãn tên "[^"]*"/i.test(promptVi)) {
+          promptVi = promptVi.replace(/dưới chân có in nhãn tên "[^"]*"/gi, tagTextVi);
+        } else if (/phông nền trắng trơn/i.test(promptVi)) {
+          promptVi = promptVi.replace(/phông nền trắng trơn/i, `phông nền trắng trơn ${tagTextVi}`);
+        } else if (/Phong cách:/i.test(promptVi)) {
+          promptVi = promptVi.replace(/Phong cách:/i, `${tagTextVi}. Phong cách:`);
+        } else if (/--ar/i.test(promptVi)) {
+          promptVi = promptVi.replace(/--ar/i, `${tagTextVi}, --ar`);
+        } else {
+          promptVi = `${promptVi.trim()} ${tagTextVi}.`;
+        }
+      } else {
+        promptEn = promptEn
+          .replace(/with a clear text label under feet displaying "[^"]*"/gi, '')
+          .replace(/with a clear text label under feet displaying [^\.,]*/gi, '')
+          .replace(/with a clear text label under feet/gi, '');
+        promptVi = promptVi
+          .replace(/dưới chân có in nhãn tên "[^"]*"/gi, '')
+          .replace(/dưới chân có in nhãn tên [^\.,]*/gi, '')
+          .replace(/dưới chân có in nhãn tên/gi, '')
+          .replace(/có in nhãn tên "[^"]*"/gi, '')
+          .replace(/có in nhãn tên [^\.,]*/gi, '')
+          .replace(/có in nhãn tên/gi, '');
+      }
+
+      promptEn = cleanPromptSpacing(promptEn);
+      promptVi = cleanPromptSpacing(promptVi);
+
+      return {
+        ...ind,
+        prompt: promptEn,
+        promptVi: promptVi,
+      };
+    }
+
+    function cleanMultilinePromptSpacing(str) {
+      if (!str) return '';
+      return str
+        .split('\n')
+        .map((line) =>
+          line
+            .replace(/[ \t]+/g, ' ')
+            .replace(/,\s*,/g, ',')
+            .replace(/\.\s*\./g, '.')
+            .replace(/,\s*\./g, '.')
+            .replace(/\s+([,\.:])/g, '$1')
+            .trim()
+        )
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    }
+
+    // Synthesize Group Character Reference Prompt (GRP-REF) from Individual Character Prompts (IND-REF)
+    function buildGroupCharacterPrompt(params) {
+      const { characters, individualCharacterPrompts, style, includeNameTags = false } = params;
+
+      if (!individualCharacterPrompts || individualCharacterPrompts.length === 0) {
+        return { prompt: '', promptVi: '' };
+      }
+
+      const charCount = individualCharacterPrompts.length;
+
+      const indListEn = individualCharacterPrompts
+        .map((ind, idx) => {
+          const charObj = (characters || []).find((c) => c.id === ind.characterId || c.name === ind.characterName);
+          const rawName = ind.characterName || charObj?.name || `Character ${idx + 1}`;
+          const appearanceEn = extractAppearanceOnlyEn(ind.prompt || '', charObj);
+
+          return `${idx + 1}. ${rawName}: ${appearanceEn}`;
+        })
+        .join('\n\n');
+
+      const namesListCleanEn = individualCharacterPrompts
+        .map((ind) => `"${removeVietnameseTones(ind.characterName || '')}"`)
+        .join(', ');
+
+      const promptEn = `Group character reference sheet featuring all ${charCount} characters standing side by side in a single line:\n\n${indListEn}\n\nAll characters standing in A-pose full body shot from head to toe, facing camera, neutral relaxed expression, plain solid white studio background.${
+        includeNameTags
+          ? ` Each character has a clear text label under their feet displaying their name: ${namesListCleanEn}.`
+          : ``
+      }\n\nStyle: ${style}, --ar 16:9`;
+
+      const indListVi = individualCharacterPrompts
+        .map((ind, idx) => {
+          const charObj = (characters || []).find((c) => c.id === ind.characterId || c.name === ind.characterName);
+          const rawName = ind.characterName || charObj?.name || `Nhân vật ${idx + 1}`;
+          const appearanceVi = extractAppearanceOnlyVi(ind.promptVi || '', charObj);
+
+          return `${idx + 1}. ${rawName}: ${appearanceVi}`;
+        })
+        .join('\n\n');
+
+      const namesListCleanVi = individualCharacterPrompts
+        .map((ind) => `"${removeVietnameseTones(ind.characterName || '')}"`)
+        .join(', ');
+
+      const promptVi = `Ảnh tham chiếu gộp cho tất cả ${charCount} nhân vật đứng hàng ngang:\n\n${indListVi}\n\nTất cả nhân vật đứng ở tư thế A-pose toàn thân từ đầu đến chân, nhìn thẳng máy ảnh, biểu cảm trung tính thư giãn, phông nền trắng trơn studio.${
+        includeNameTags
+          ? ` Dưới chân mỗi nhân vật có in nhãn tên rõ ràng: ${namesListCleanVi}.`
+          : ``
+      }\n\nPhong cách: ${style}, --ar 16:9`;
+
+      return {
+        prompt: cleanMultilinePromptSpacing(promptEn),
+        promptVi: cleanMultilinePromptSpacing(promptVi),
+      };
+    }
+
+    // 3. Generate Reference Prompts
+    async function generateReferencePromptsClient(params) {
+      const { characters, scenes, style, aspectRatio, includeNameTags = false } = params;
+      const promptText = `
+### DỮ LIỆU ĐẦU VÀO
+- Danh sách nhân vật: ${JSON.stringify(characters, null, 2)}
+- Danh sách cảnh: ${JSON.stringify(scenes, null, 2)}
+- Phong cách hình ảnh: "${style}"
+- Tỉ lệ khung hình: "${aspectRatio}"
+
+### QUY TẮC BẮT BUỘC
+1. ĐỊNH DẠNG SONG NGỮ ANH - VIỆT:
+   - Bản tiếng Anh (prompt): Tiếng Anh chuẩn, chi tiết, tối ưu cho AI Image Generator (Midjourney, Flux, Ideogram...).
+   - Bản tiếng Việt (promptVi): Dịch sát nghĩa, tự nhiên để hiển thị UI.
+
+2. QUỐC TỊCH / DÂN TỘC NHÂN VẬT:
+   - Nêu rõ quốc tịch/dân tộc trong mô tả ngoại hình (mặc định "Vietnamese / người Việt Nam", trừ khi có chỉ định khác).
+
+3. KHÓA NGOẠI HÌNH TRUNG LẬP TỪNG NHÂN VẬT (INDIVIDUAL CHARACTER PROMPTS):
+   - ĐÂY LÀ ẢNH MẪU KHÓA NGOẠI HÌNH TỪNG NHÂN VẬT, KHÔNG PHẢI BỐI CẢNH KỊCH BẢN.
+   - Với MỖI nhân vật trong danh sách nhân vật ở trên, tạo 1 prompt ảnh mẫu riêng mô tả chi tiết nhân vật đó.
+   - Tư thế: Chuẩn "A-pose" toàn thân từ đầu đến chân (standing in A-pose, full front view, facing camera, full body character reference sheet from head to toe).
+   - Biểu cảm: Trung tính, thư giãn tự nhiên (neutral, relaxed expression). KHÔNG tả nụ cười hay cảm xúc.
+   - Phông nền: Nền trắng trơn studio (plain seamless solid white background, uniform studio lighting). KHÔNG bối cảnh hay nội thất.
+   - Cú pháp kết thúc chuỗi tiếng Anh: "A-pose, full body character reference sheet, neutral relaxed expression, plain white background. Style: ${style}, --ar ${aspectRatio}".
+
+4. PROMPT MÔI TRƯỜNG (ENVIRONMENT PROMPTS):
+   - Bối cảnh góc rộng cho từng địa điểm duy nhất. TUYỆT ĐỐI KHÔNG có người hoặc động vật.
+   - Kết thúc chuỗi tiếng Anh bằng: "Style: ${style}, --ar ${aspectRatio}".
+
+### CẤU TRÚC JSON ĐẦU RA
+{
+  "individualCharacterPrompts": [
+    {
+      "characterId": "char_1",
+      "characterName": "Tên nhân vật",
+      "prompt": "English prompt ending with A-pose, full body, neutral relaxed expression, plain white background. Style: ${style}, --ar ${aspectRatio}",
+      "promptVi": "Bản dịch tiếng Việt..."
+    }
+  ],
+  "environmentPrompts": [
+    {
+      "id": "env_1",
+      "location": "Địa điểm",
+      "prompt": "English environment prompt ending with Style: ${style}, --ar ${aspectRatio}",
+      "promptVi": "Bản dịch tiếng Việt..."
+    }
+  ]
+}
+`;
+      const result = await callGeminiJson(promptText);
+      if (result.individualCharacterPrompts) {
+        result.individualCharacterPrompts = result.individualCharacterPrompts.map((ic, index) =>
+          formatIndividualPrompt(
+            {
+              characterId: ic.characterId || characters[index]?.id || `char_${index + 1}`,
+              characterName: ic.characterName || characters[index]?.name || `Nhân vật ${index + 1}`,
+              prompt: ic.prompt || "",
+              promptVi: ic.promptVi || "",
+            },
+            includeNameTags,
+            index
+          )
+        );
+      }
+      if (result.environmentPrompts) {
+        result.environmentPrompts = result.environmentPrompts.map((e, index) => ({
+          id: e.id || `env_${index + 1}`,
+          location: e.location || "Địa điểm",
+          prompt: e.prompt || "",
+          promptVi: e.promptVi || "",
+        }));
+      }
+
+      // Synthesize group character reference prompt deterministically
+      const groupRes = buildGroupCharacterPrompt({
+        characters,
+        individualCharacterPrompts: result.individualCharacterPrompts || [],
+        style,
+        includeNameTags,
+      });
+
+      result.characterReferencePrompt = groupRes.prompt;
+      result.characterReferencePromptVi = groupRes.promptVi;
+
+      return result;
+    }
+
+    // 4. Generate Scene Prompts
+    async function generateScenePromptsClient(params) {
+      const { scenes, characters, style, aspectRatio, characterReferencePrompt, environmentPrompts } = params;
+      const promptText = `
+### DỮ LIỆU ĐẦU VÀO
+- Danh sách cảnh: ${JSON.stringify(scenes, null, 2)}
+- Danh sách nhân vật: ${JSON.stringify(characters, null, 2)}
+- Phong cách hình ảnh: "${style}"
+- Tỉ lệ khung hình: "${aspectRatio}"
+- Prompt mẫu nhân vật gộp: "${characterReferencePrompt}"
+- Prompt môi trường: ${JSON.stringify(environmentPrompts, null, 2)}
+
+### QUY TẮC BẮT BUỘC
+1. KHỐI A — PROMPT ẢNH TĨNH KHỞI ĐẦU CẢNH (INITIAL FRAME):
+   - 'initialFramePrompt' (tiếng Anh): Tiếng Anh chuẩn + mô tả ngắn ngoại hình (có quốc tịch, mặc định Vietnamese) + bối cảnh địa điểm + tư thế/biểu cảm mở đầu + phong cách "${style}" + tỉ lệ "--ar ${aspectRatio}".
+   - 'initialFramePromptVi' (tiếng Việt): Bản dịch tiếng Việt sát nghĩa tương ứng để hiển thị UI.
+
+2. KHỐI B — PROMPT VIDEO (IMAGE-TO-VIDEO MOTION PROMPT):
+   - 'videoPrompt' (tiếng Anh): Đoạn văn xuôi tiếng Anh liền mạch mô tả đầy đủ 4 thành phần: hành động, chuyển động, biểu cảm, VÀ LỜI THOẠI của nhân vật — lấy đúng lời thoại đã có trong trường dialogueAndAction của cảnh đó (dữ liệu đầu vào), đặt lời thoại vào đúng vị trí xảy ra trong diễn biến, dùng định dạng dẫn lời tự nhiên (ví dụ: character says: "..." hoặc while saying: "...") — KHÔNG được bỏ qua lời thoại nếu dữ liệu cảnh đó đã có sẵn. KHÔNG lặp lại mô tả ngoại hình hay bối cảnh.
+   - 'videoPromptVi' (tiếng Việt): Bản dịch tiếng Việt sát nghĩa tương ứng của 'videoPrompt' để hiển thị UI.
+
+3. TRƯỜNG "LOCATION" CỦA MỖI CẢNH:
+   - Trường "location" của mỗi cảnh PHẢI lấy nguyên văn (copy chính xác, không diễn giải lại) một trong các giá trị "location" đã có sẵn trong danh sách environmentPrompts được truyền vào.
+
+### CẤU TRÚC JSON ĐẦU RA
+{
+  "scenePrompts": [
+    {
+      "sceneNumber": 1,
+      "sceneTitle": "Tiêu đề cảnh",
+      "location": "Địa điểm",
+      "charactersPresent": ["Tên NV"],
+      "initialFramePrompt": "English image prompt for Block A",
+      "initialFramePromptVi": "Bản dịch tiếng Việt của Khối A...",
+      "videoPrompt": "English video motion prompt for Block B...",
+      "videoPromptVi": "Bản dịch tiếng Việt sát nghĩa của Khối B..."
+    }
+  ]
+}
+`;
+      const res = await callGeminiJson(promptText);
+      if (res && Array.isArray(res.scenePrompts) && Array.isArray(environmentPrompts)) {
+        const validLocations = environmentPrompts.map((e) => e.location).filter(Boolean);
+        if (validLocations.length > 0) {
+          res.scenePrompts = res.scenePrompts.map((sp) => {
+            if (sp.location) {
+              const exactMatch = validLocations.find((loc) => loc === sp.location);
+              if (exactMatch) {
+                sp.location = exactMatch;
+              } else {
+                const lowerSpLoc = String(sp.location).trim().toLowerCase();
+                const fuzzyMatch = validLocations.find((loc) => {
+                  const lowerLoc = String(loc).trim().toLowerCase();
+                  return lowerLoc === lowerSpLoc || lowerLoc.includes(lowerSpLoc) || lowerSpLoc.includes(lowerLoc);
+                });
+                if (fuzzyMatch) sp.location = fuzzyMatch;
+              }
+            }
+            return sp;
+          });
+        }
+      }
+      return res;
+    }
+
+    // --- LUCIDE ICONS INLINE SVG COMPONENTS ---
+    const Icon = ({ path, className = "w-4 h-4", viewBox = "0 0 24 24" }) => (
+      <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox={viewBox}>
+        {path}
+      </svg>
+    );
+
+    const Icons = {
+      CheckCircle2: (props) => <Icon {...props} path={<><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></>} />,
+      CheckCircle: (props) => <Icon {...props} path={<><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></>} />,
+      Key: (props) => <Icon {...props} path={<><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4a1 1 0 0 0-1.4 0l-2.1 2.1a1 1 0 0 0 0 1.4Z"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="16.5" r="4.5"/></>} />,
+      X: (props) => <Icon {...props} path={<><path d="M18 6 6 18"/><path d="m6 6 12 12"/></>} />,
+      Trash2: (props) => <Icon {...props} path={<><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></>} />,
+      Copy: (props) => <Icon {...props} path={<><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></>} />,
+      Check: (props) => <Icon {...props} path={<polyline points="20 6 9 17 4 12"/>} />,
+      Sparkles: (props) => <Icon {...props} path={<><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></>} />,
+      Upload: (props) => <Icon {...props} path={<><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></>} />,
+      ArrowRight: (props) => <Icon {...props} path={<><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></>} />,
+      Lightbulb: (props) => <Icon {...props} path={<><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></>} />,
+      Pencil: (props) => <Icon {...props} path={<><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></>} />,
+      User: (props) => <Icon {...props} path={<><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></>} />,
+      Send: (props) => <Icon {...props} path={<><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></>} />,
+      Plus: (props) => <Icon {...props} path={<><path d="M5 12h14"/><path d="M12 5v14"/></>} />,
+      RotateCcw: (props) => <Icon {...props} path={<><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></>} />,
+      Palette: (props) => <Icon {...props} path={<><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.92 0 1.7-.6 1.9-1.5.15-.7-.25-1.4-.9-1.7-.55-.26-.9-.8-.9-1.4 0-1 .8-1.8 1.8-1.8h1.6c3.2 0 5.8-2.6 5.8-5.8 0-5.3-4.3-9.8-9.4-9.8Z"/></>} />,
+      Maximize: (props) => <Icon {...props} path={<><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></>} />,
+      Users: (props) => <Icon {...props} path={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></>} />,
+      MapPin: (props) => <Icon {...props} path={<><path d="M20 10c0 6-8 12-8 12s-8-6-8-10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></>} />,
+      AlertCircle: (props) => <Icon {...props} path={<><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></>} />,
+      Film: (props) => <Icon {...props} path={<><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M17 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></>} />,
+      ImageIcon: (props) => <Icon {...props} path={<><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></>} />,
+      Video: (props) => <Icon {...props} path={<><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.934a.5.5 0 0 0-.777-.416L16 11"/><rect width="14" height="12" x="2" y="6" rx="2"/></>} />,
+      Layers: (props) => <Icon {...props} path={<><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></>} />,
+      XCircle: (props) => <Icon {...props} path={<><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></>} />,
+      MoreHorizontal: (props) => <Icon {...props} path={<><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></>} />,
+      Tag: (props) => <Icon {...props} path={<><path d="M12 2H2v10l10 10 10-10L12 2z"/><circle cx="7" cy="7" r="1.5"/></>} />,
+      RefreshCw: (props) => <Icon {...props} path={<><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></>} />,
+      Sliders: (props) => <Icon {...props} path={<><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></>} />,
+      ChevronUp: (props) => <Icon {...props} path={<path d="m18 15-6-6-6 6"/>} />,
+      ChevronDown: (props) => <Icon {...props} path={<path d="m6 9 6 6 6-6"/>} />,
+      Dices: (props) => <Icon {...props} path={<><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3.18l-5.24-5.24a2.24 2.24 0 0 0-3.18 0L9.5 5.58"/><circle cx="6" cy="14" r="1"/><circle cx="10" cy="18" r="1"/><circle cx="10" cy="14" r="1"/><circle cx="6" cy="18" r="1"/></>} />
+    };
+
+    // --- COMPONENT: BOTTOM BAR ---
+    const BottomBar = ({
+      onLeftClick,
+      onRightClick,
+      isRightDisabled = false,
+      leftText = 'Chỉnh sửa kịch bản',
+      rightText = 'Tiếp tục bước sau',
+    }) => {
+      return (
+        <div className="fixed bottom-0 left-0 right-0 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 py-2 sm:py-3 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] sm:pb-3 z-30 shadow-[0_-8px_25px_rgba(0,0,0,0.5)]">
+          <div className="max-w-5xl mx-auto px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+            <button
+              type="button"
+              onClick={onLeftClick}
+              className="flex-1 sm:w-52 h-10 sm:h-11 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 hover:text-white border border-slate-600/80 font-semibold text-xs sm:text-sm shadow-sm transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              <Icons.Pencil className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 shrink-0" />
+              <span className="truncate">{leftText}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onRightClick}
+              disabled={isRightDisabled}
+              className="flex-1 sm:w-52 h-10 sm:h-11 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 hover:text-white border border-indigo-500/60 hover:border-indigo-400 font-semibold text-xs sm:text-sm shadow-sm hover:shadow-indigo-500/10 transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+            >
+              <span className="truncate">{rightText}</span>
+              <Icons.ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-400 shrink-0" />
+            </button>
+          </div>
+        </div>
+      );
+    };
+
+    // --- COMPONENT: HEADER ---
+    const Header = ({ currentStep, onStepClick, maxStepReached, customApiKey, onApiKeyChange, onResetProject, hasSavedProject, globalLang = 'vi', onGlobalLangChange }) => {
+      const [isKeyPopoverOpen, setIsKeyPopoverOpen] = useState(false);
+
+      const steps = [
+        { num: 1, label: "Kịch bản" },
+        { num: 2, label: "Tham chiếu" },
+        { num: 3, label: "Prompt cảnh" }
+      ];
+
+      return (
+        <header className="sticky top-0 z-40 bg-slate-900 border-b border-slate-800 text-slate-100 shadow-md">
+          <div className="max-w-5xl mx-auto px-3 sm:px-6 py-2 sm:py-3">
+            {/* Top Header Row */}
+            <div className="flex items-center justify-between gap-2 sm:gap-4">
+              {/* Brand Logo & Title */}
+              <div 
+                className="flex items-center gap-2 sm:gap-3 cursor-pointer shrink-0 min-w-0" 
+                onClick={() => onStepClick(0)}
+              >
+                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 flex items-center justify-center text-white font-black text-xs sm:text-base shadow-md shadow-indigo-500/20 shrink-0">
+                  VS
+                </div>
+                <div className="hidden sm:block min-w-0">
+                  <div className="flex items-center gap-1.5 sm:gap-2">
+                    <h1 className="font-bold text-xs sm:text-base text-white tracking-tight truncate">
+                      Video Script Studio
+                    </h1>
+                    <span className="hidden sm:inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 whitespace-nowrap shrink-0">
+                      v2.0 Standalone
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 hidden md:block">Chuyển ý tưởng thành bộ Prompt AI Video chuẩn</p>
+                </div>
+              </div>
+
+              {/* Right Action Buttons */}
+              <div className="flex-1 justify-end flex items-center gap-1.5 sm:gap-2 shrink-0">
+                {/* Position 1: Global Language Toggle Switch */}
+                {onGlobalLangChange && (
+                  <div className="inline-flex items-center bg-slate-800/90 border border-slate-700/90 rounded-xl p-0.5 text-xs font-bold shrink-0 shadow-sm">
+                    <button
+                      type="button"
+                      onClick={() => onGlobalLangChange('vi')}
+                      title="Chuyển sang Tiếng Việt toàn hệ thống"
+                      className={`px-1.5 sm:px-2.5 py-1 rounded-lg transition-all cursor-pointer text-[10px] sm:text-xs shrink-0 ${
+                        globalLang === 'vi'
+                          ? 'bg-indigo-600 text-white shadow font-black'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      VI
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onGlobalLangChange('en')}
+                      title="Chuyển sang Tiếng Anh (English) toàn hệ thống"
+                      className={`px-1.5 sm:px-2.5 py-1 rounded-lg transition-all cursor-pointer text-[10px] sm:text-xs shrink-0 ${
+                        globalLang === 'en'
+                          ? 'bg-indigo-600 text-white shadow font-black'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      EN
+                    </button>
+                  </div>
+                )}
+
+                {/* Position 2: Badge [🟢 Gemini Direct API 🔑] (Mobile: [🟢 🔑]) */}
+                <div className="relative shrink-0">
+                  <div
+                    onClick={() => setIsKeyPopoverOpen(!isKeyPopoverOpen)}
+                    title={customApiKey ? "Đang dùng Gemini API Key tùy chỉnh (Bấm để thay đổi)" : "Cấu hình Gemini API Key tùy chỉnh"}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 rounded-xl text-xs font-semibold shrink-0 transition-all cursor-pointer select-none hover:bg-emerald-500/20 shadow-sm"
+                  >
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                    <span className="whitespace-nowrap hidden sm:inline">Gemini Direct API</span>
+                    <span className="text-xs shrink-0">🔑</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* API Key Popover Panel */}
+            {isKeyPopoverOpen && (
+              <div className="mt-2.5 sm:mt-0 sm:absolute sm:right-6 sm:top-14 w-full sm:w-96 bg-slate-800 border border-slate-700 rounded-2xl shadow-2xl p-4 z-50 text-slate-100">
+                <div className="flex items-center justify-between pb-2 mb-3 border-b border-slate-700">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                      <Icons.Key className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-xs text-white">Tùy chỉnh Gemini API Key</h3>
+                      <p className="text-[10px] text-slate-400">Đã lưu trên trình duyệt này</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setIsKeyPopoverOpen(false)}
+                    className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700 transition-colors"
+                  >
+                    <Icons.X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Nhập Gemini API Key của bạn. Key sẽ được lưu an toàn trên trình duyệt này (localStorage) để sử dụng cho các lần sau.
+                  </p>
+
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={customApiKey}
+                      onChange={(e) => onApiKeyChange(e.target.value)}
+                      placeholder="Dán Gemini API Key của bạn tại đây..."
+                      className="w-full px-3 py-2 pr-8 bg-slate-900 border border-slate-700 focus:border-indigo-500 rounded-xl text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none"
+                      autoFocus
+                    />
+                    {customApiKey && (
+                      <button
+                        onClick={() => onApiKeyChange('')}
+                        title="Xóa key"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-400"
+                      >
+                        <Icons.Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="pt-1 flex items-center justify-between text-[11px]">
+                    {customApiKey ? (
+                      <span className="text-amber-400 font-medium flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-amber-400"></span>
+                        ✓ Đã lưu trên trình duyệt
+                      </span>
+                    ) : (
+                      <span className="text-rose-400 flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-rose-400"></span>
+                        ⚠️ Chưa có API Key
+                      </span>
+                    )}
+
+                    <button
+                      onClick={() => setIsKeyPopoverOpen(false)}
+                      className="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-medium"
+                    >
+                      Xong
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 3-Step Stepper Progress Bar */}
+            {currentStep > 0 && (
+              <nav className="mt-2.5 sm:mt-3 bg-slate-800/90 sm:bg-slate-900/60 px-2 sm:px-4 py-1.5 sm:py-2 rounded-xl border border-slate-700/80">
+                <div className="flex items-center justify-between gap-1 sm:gap-2 w-full">
+                  {steps.map((stepItem, index) => {
+                    const isActive = currentStep === stepItem.num;
+                    const isCompleted = maxStepReached > stepItem.num;
+                    const isAccessible = stepItem.num <= maxStepReached;
+
+                    return (
+                      <React.Fragment key={stepItem.num}>
+                        {index > 0 && (
+                          <div className={`flex-1 h-[2px] min-w-[8px] sm:min-w-[16px] transition-colors ${isCompleted || isActive ? 'bg-indigo-500' : 'bg-slate-700'}`} />
+                        )}
+                        <button
+                          onClick={() => isAccessible && onStepClick(stepItem.num)}
+                          disabled={!isAccessible}
+                          className={`flex items-center gap-1 sm:gap-2 px-1.5 sm:px-3 py-1 rounded-lg text-xs transition-all cursor-pointer ${
+                            isActive
+                              ? "bg-indigo-600 text-white font-bold shadow-md shadow-indigo-600/30"
+                              : isCompleted
+                              ? "text-slate-200 hover:text-white hover:bg-slate-700/60"
+                              : "text-slate-500 cursor-not-allowed opacity-50"
+                          }`}
+                        >
+                          <span className={`w-4 h-4 sm:w-5 sm:h-5 rounded-md flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                            isActive ? "bg-white/20 text-white" : isCompleted ? "bg-slate-700 text-emerald-400" : "bg-slate-800 text-slate-500"
+                          }`}>
+                            {isCompleted && !isActive ? <Icons.CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-400" /> : stepItem.num}
+                          </span>
+                          <span className="text-[10px] sm:text-xs font-semibold whitespace-nowrap">
+                            {stepItem.label}
+                          </span>
+                        </button>
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
+              </nav>
+            )}
+          </div>
+        </header>
+      );
+    };
+
+    // --- COMPONENT: PROGRESS BAR ---
+    const ProgressBar = ({ isLoading, progress, statusText }) => {
+      if (!isLoading) return null;
+      return (
+        <div className="sticky top-12 sm:top-16 z-30 bg-slate-900/90 backdrop-blur border-b border-slate-800 py-2 sm:py-2.5">
+          <div className="max-w-5xl mx-auto px-3 sm:px-6">
+            <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs mb-1.5">
+              <span className="font-semibold text-indigo-400 flex items-center gap-1.5 min-w-0">
+                <span className="w-3 h-3 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin shrink-0"></span>
+                <span className="truncate">{statusText || 'Đang xử lý với Gemini AI...'}</span>
+              </span>
+              <span className="font-mono text-slate-400 shrink-0">{progress}%</span>
+            </div>
+            <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-amber-400 transition-all duration-300" style={{ width: `${progress}%` }}></div>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // --- COMPONENT: PROMPT CARD ---
+    const PromptCard = ({ title, subtitle, promptText, displayText, badge, badgeColor = 'purple', className = '', copyLabel = 'Sao chép prompt', lang, onLangChange, showLangToggle = false }) => {
+      const [internalLang, setInternalLang] = useState('vi');
+      const [copied, setCopied] = useState(false);
+
+      const activeLang = lang !== undefined ? lang : internalLang;
+
+      const handleLangChange = (selectedLang) => {
+        if (onLangChange) {
+          onLangChange(selectedLang);
+        } else {
+          setInternalLang(selectedLang);
+        }
+      };
+
+      const handleCopy = async () => {
+        const textToCopy = currentText || promptText;
+        if (!textToCopy) return;
+
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(textToCopy);
+          } else {
+            const textarea = document.createElement('textarea');
+            textarea.value = textToCopy;
+            textarea.style.position = 'fixed';
+            textarea.style.left = '-9999px';
+            textarea.style.top = '-9999px';
+            document.body.appendChild(textarea);
+            textarea.focus();
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+          }
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        } catch (err) {
+          console.error('Failed to copy text: ', err);
+        }
+      };
+
+      const badgeColors = {
+        purple: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
+        blue: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
+        emerald: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+        amber: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+        indigo: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20',
+      };
+
+      const currentText = activeLang === 'vi' ? (displayText || promptText) : promptText;
+
+      return (
+        <div className={`bg-slate-800 border border-slate-700 rounded-2xl p-3 sm:p-4 shadow-lg transition-all hover:border-slate-600 flex flex-col justify-between ${className}`}>
+          <div className={`flex flex-col gap-1.5 ${subtitle || badge ? 'mb-2 pb-2' : 'mb-1.5 pb-1.5'} border-b border-slate-700/80 shrink-0`}>
+            {/* Row 1: 2-Column Header - Title on left (full wrap), Copy button on right */}
+            <div className="flex items-start justify-between gap-2 w-full">
+              {/* Left Column: Title + Badge */}
+              <div className="flex-1 min-w-0 pr-1 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                <h4 className="font-bold text-slate-100 text-xs sm:text-sm leading-snug break-words">{title}</h4>
+                {badge && (
+                  <span className={`inline-block self-start sm:self-auto px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-bold uppercase tracking-wider border shrink-0 ${badgeColors[badgeColor] || badgeColors.purple}`}>
+                    {badge}
+                  </span>
+                )}
+              </div>
+
+              {/* Right Column: Copy Button (and optional VI/EN Toggle if showLangToggle is true) */}
+              <div className="flex items-center gap-1 shrink-0 ml-auto self-start">
+                {showLangToggle && (
+                  <div className="inline-flex items-center bg-slate-900 border border-slate-700/80 rounded-lg p-0.5 text-[10px] sm:text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => handleLangChange('vi')}
+                      className={`px-1.5 sm:px-2 py-0.5 sm:py-1 rounded transition-all cursor-pointer ${
+                        activeLang === 'vi'
+                          ? 'bg-indigo-600 text-white shadow-sm font-extrabold'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      VI
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleLangChange('en')}
+                      className={`px-1.5 sm:px-2 py-0.5 sm:py-1 rounded transition-all cursor-pointer ${
+                        activeLang === 'en'
+                          ? 'bg-indigo-600 text-white shadow-sm font-extrabold'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      EN
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  title={activeLang === 'vi' ? 'Sao chép prompt' : 'Copy prompt'}
+                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl flex items-center justify-center transition-all shrink-0 cursor-pointer p-0 ${
+                    copied
+                      ? 'bg-emerald-600 text-white shadow-md shadow-emerald-900/30 border border-emerald-500/50'
+                      : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/30'
+                  }`}
+                >
+                  {copied ? <Icons.Check className="w-3.5 h-3.5" /> : <Icons.Copy className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Row 2: Subtitle */}
+            {subtitle && <p className="text-[11px] sm:text-xs text-slate-400 font-normal leading-snug">{subtitle}</p>}
+          </div>
+
+          <div className="p-2.5 sm:p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-wrap select-all max-h-52 sm:max-h-60 overflow-y-auto flex-1 mt-1">
+            {currentText}
+          </div>
+        </div>
+      );
+    };
+
+    const GENRES = [
+      "Lãng mạn, ngôn tình, ngọt ngào",
+      "Khoa học viễn tưởng, tương lai, công nghệ",
+      "Xuyên không, kỳ ảo, huyền huyễn",
+      "Ý nghĩa, ấm áp, chữa lành, tình cảm gia đình",
+      "Giật gân, bí ẩn, bất ngờ (Plot twist)",
+      "Hài hước, vui nhộn, hottrend",
+      "Đời sống sinh hoạt, thường ngày",
+      "Chuyện công sở, đồng nghiệp, drama văn phòng"
+    ];
+
+    // --- COMPONENT: STEP 0 INPUT IDEA ---
+    const Step0InputIdea = ({ onGenerateScript, isLoading }) => {
+      const [idea, setIdea] = useState('');
+      const [hasProduct, setHasProduct] = useState(false);
+      const [productImage, setProductImage] = useState(null);
+      const [errorMsg, setErrorMsg] = useState('');
+      const [isSampleOpen, setIsSampleOpen] = useState(false);
+      const [currentGenreIndex, setCurrentGenreIndex] = useState(0);
+      const [isRandomizing, setIsRandomizing] = useState(false);
+
+      const handleApplySample = (sample) => {
+        setIdea(sample.description);
+        setHasProduct(sample.hasProduct);
+        if (!sample.hasProduct) setProductImage(null);
+        setErrorMsg('');
+        setIsSampleOpen(false);
+      };
+
+      const handleRandomIdea = async () => {
+        if (isRandomizing) return;
+        setIsRandomizing(true);
+        setErrorMsg('');
+        try {
+          const selectedGenre = GENRES[currentGenreIndex];
+          const generatedIdea = await generateRandomIdeaClient(selectedGenre);
+          if (generatedIdea && generatedIdea.trim()) {
+            setIdea(generatedIdea.trim());
+          } else {
+            setErrorMsg('Không thể sinh ý tưởng ngẫu nhiên, vui lòng thử lại.');
+          }
+          setCurrentGenreIndex((prev) => (prev + 1) % GENRES.length);
+        } catch (err) {
+          console.error('Lỗi khi sinh ý tưởng ngẫu nhiên:', err);
+          setErrorMsg(err.message || 'Không thể kết nối đến AI. Vui lòng thử lại.');
+        } finally {
+          setIsRandomizing(false);
+        }
+      };
+
+      const handleImageUpload = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+          setErrorMsg('Vui lòng chọn file hình ảnh hợp lệ (PNG, JPG, WEBP).');
+          return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+          setErrorMsg('Kích thước ảnh tối đa 10MB.');
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          setProductImage({
+            dataUrl: reader.result,
+            mimeType: file.type,
+          });
+          setErrorMsg('');
+        };
+        reader.readAsDataURL(file);
+      };
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!idea.trim()) {
+          setErrorMsg('Vui lòng nhập mô tả ý tưởng video của bạn.');
+          return;
+        }
+        if (hasProduct && !productImage) {
+          setErrorMsg('Vì bạn chọn video có sản phẩm, vui lòng tải ảnh sản phẩm lên để AI phân tích chi tiết.');
+          return;
+        }
+        setErrorMsg('');
+        onGenerateScript(idea.trim(), hasProduct, productImage);
+      };
+
+      return (
+        <div className="max-w-5xl mx-auto py-6 px-4 sm:px-6">
+          <div className="text-center mb-8">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-semibold mb-3">
+              <Icons.Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <span>Biến Ý Tưởng Thành Bộ Prompt AI Tạo Ảnh & Video Chuẩn</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight mb-2">
+              Nhập Ý Tưởng Video Của Bạn
+            </h2>
+            <p className="text-slate-400 text-sm max-w-2xl mx-auto">
+              AI Studio sẽ tự động biên tập kịch bản chi tiết, tạo prompt ảnh tham chiếu nhân vật & môi trường, và bộ prompt video cho từng cảnh dán sang Midjourney, Kling, Runway, Luma...
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="bg-slate-800 border border-slate-700 rounded-2xl p-5 sm:p-7 shadow-lg space-y-6">
+            {/* 1. Textarea Idea Input */}
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <label htmlFor="video-idea-input" className="block text-xs sm:text-sm font-semibold text-slate-200">
+                  1. Mô tả ý tưởng video của bạn <span className="text-rose-400">*</span>
+                </label>
+
+                <button
+                  type="button"
+                  onClick={handleRandomIdea}
+                  disabled={isRandomizing}
+                  className="w-9 h-9 aspect-square shrink-0 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/40 border border-indigo-500/30 flex items-center justify-center text-indigo-300 transition-all cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                  title="Thử một ý tưởng ngẫu nhiên"
+                >
+                  <Icons.Dices className={`w-4 h-4 text-indigo-300 ${isRandomizing ? 'animate-spin' : ''}`} />
+                </button>
+              </div>
+              <textarea
+                id="video-idea-input"
+                rows={5}
+                value={idea}
+                onChange={(e) => setIdea(e.target.value)}
+                placeholder="Ví dụ: Một video ngắn 30s mở đầu bằng cảnh một bạn trẻ mệt mỏi ở văn phòng giữa buổi chiều, mở tủ lạnh thấy chai nước ép trái cây tươi mát, sau khi uống cảm thấy tràn đầy năng lượng..."
+                className="w-full p-3.5 bg-slate-900/50 border border-slate-700 rounded-xl text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            {/* 2. Product Toggle & Upload */}
+            <div className="p-4 bg-slate-900/50 rounded-xl border border-slate-700 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <span className="text-sm font-semibold text-slate-200 block">
+                    2. Video có sản phẩm cụ thể cần xuất hiện không?
+                  </span>
+                  <span className="text-xs text-slate-400">
+                    Nếu chọn Có, bạn tải ảnh sản phẩm lên để AI phân tích kiểu dáng, màu sắc.
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 bg-slate-900 p-1 rounded-lg border border-slate-800 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => { setHasProduct(false); setProductImage(null); }}
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${!hasProduct ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'}`}
+                  >
+                    Không
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHasProduct(true)}
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${hasProduct ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'}`}
+                  >
+                    Có sản phẩm
+                  </button>
+                </div>
+              </div>
+
+              {hasProduct && (
+                <div className="pt-2 border-t border-slate-800">
+                  <span className="block text-xs font-semibold text-slate-300 mb-2">
+                    Tải ảnh sản phẩm thực tế <span className="text-rose-400">(Bắt buộc)</span>
+                  </span>
+
+                  {productImage ? (
+                    <div className="flex items-center gap-4 p-3 bg-slate-900 rounded-xl border border-indigo-500/30">
+                      <img src={productImage.dataUrl} alt="Sản phẩm" className="w-20 h-20 object-cover rounded-lg border border-slate-700" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400 mb-1">
+                          <Icons.CheckCircle className="w-4 h-4" />
+                          <span>Đã tải ảnh sản phẩm thành công</span>
+                        </div>
+                        <p className="text-[11px] text-slate-400">
+                          Ảnh sẽ được Gemini AI phân tích chi tiết.
+                        </p>
+                      </div>
+                      <button type="button" onClick={() => setProductImage(null)} className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-lg cursor-pointer">
+                        <Icons.X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="flex flex-col items-center justify-center p-6 bg-slate-900 border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-xl cursor-pointer group">
+                      <Icons.Upload className="w-8 h-8 text-indigo-400 mb-2" />
+                      <span className="text-xs font-semibold text-slate-200 mb-1">Bấm để tải ảnh sản phẩm thực tế</span>
+                      <span className="text-[11px] text-slate-400">Chấp nhận PNG, JPG, WEBP (Tối đa 10MB)</span>
+                      <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+                    </label>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* 3. Sample Ideas Quick Select (Collapsible Accordion on Mobile) */}
+            <div>
+              {/* Mobile Accordion Toggle Header */}
+              <button
+                type="button"
+                onClick={() => setIsSampleOpen(!isSampleOpen)}
+                className="md:hidden w-full flex items-center justify-between p-3 rounded-xl bg-slate-900/80 border border-slate-700 text-xs font-semibold text-slate-300 hover:text-white transition-all cursor-pointer mb-2.5"
+              >
+                <div className="flex items-center gap-2">
+                  <Icons.Lightbulb className="w-4 h-4 text-amber-400" />
+                  <span>💡 Xem gợi ý mẫu</span>
+                </div>
+                <span className="text-indigo-400 text-[11px] font-semibold flex items-center gap-1">
+                  {isSampleOpen ? 'Thu gọn ▴' : 'Bấm để chọn mẫu ▾'}
+                </span>
+              </button>
+
+              {/* Desktop Header */}
+              <div className="hidden md:flex items-center gap-2 mb-2.5 text-xs font-semibold text-slate-300">
+                <Icons.Lightbulb className="w-4 h-4 text-amber-400" />
+                <span>Gợi ý mẫu bấm chọn nhanh:</span>
+              </div>
+
+              {/* Sample Cards Container */}
+              <div className={`grid grid-cols-1 md:grid-cols-3 gap-3 ${isSampleOpen ? 'grid' : 'hidden md:grid'}`}>
+                {/* Help & Templates Card (Position 1) */}
+                <button
+                  type="button"
+                  onClick={handleRandomIdea}
+                  className="text-left p-3.5 rounded-xl bg-slate-900/50 border border-slate-700 hover:border-indigo-500/50 hover:bg-slate-900 transition-all text-xs group cursor-pointer flex flex-col justify-between h-full w-full"
+                >
+                  <div className="font-semibold text-slate-200 group-hover:text-indigo-400 mb-1.5 flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between w-full">
+                    <span className="font-bold text-slate-100 text-xs sm:text-sm leading-snug break-words">💡 Hướng dẫn & Chọn mẫu</span>
+                    <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 shrink-0">TRỢ GIÚP</span>
+                  </div>
+                  <p className="text-slate-400 text-[11px] line-clamp-3 leading-relaxed">
+                    Bấm vào một mẫu bất kỳ bên cạnh để tải gợi ý kịch bản có sẵn, hoặc nhấn nút{' '}
+                    <span className="inline-flex items-center align-middle mx-1">
+                      <Icons.Dices className={`w-4 h-4 text-indigo-300 ${isRandomizing ? 'animate-spin' : ''}`} />
+                    </span>{' '}
+                    Tạo ý tưởng ngẫu nhiên để AI tự đề xuất...
+                  </p>
+                </button>
+
+                {SAMPLE_IDEAS.map((sample, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleApplySample(sample)}
+                    className="text-left p-3.5 rounded-xl bg-slate-900/50 border border-slate-700 hover:border-indigo-500/50 hover:bg-slate-900 transition-all text-xs group cursor-pointer flex flex-col justify-between h-full w-full"
+                  >
+                    <div className="font-semibold text-slate-200 group-hover:text-indigo-400 mb-1.5 flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between w-full">
+                      <span className="font-bold text-slate-100 text-xs sm:text-sm leading-snug break-words">{sample.title}</span>
+                      <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 shrink-0">
+                        {sample.category}
+                      </span>
+                    </div>
+                    <p className="text-slate-400 text-[11px] line-clamp-2 leading-relaxed">{sample.description}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {errorMsg && (
+              <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-xs text-rose-300 font-medium">
+                {errorMsg}
+              </div>
+            )}
+
+            <div className="pt-2">
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full py-4 px-6 rounded-xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold text-sm shadow-lg flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              >
+                {isLoading ? (
+                  <>
+                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <span>Đang phân tích ý tưởng & biên tập kịch bản...</span>
+                  </>
+                ) : (
+                  <>
+                    <Icons.Sparkles className="w-5 h-5 text-amber-300" />
+                    <span>Tạo kịch bản (Sang bước 1)</span>
+                    <Icons.ArrowRight className="w-5 h-5 ml-1" />
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
+      );
+    };
+
+    // --- COMPONENT: STEP 1 SCRIPT ---
+    const Step1Script = ({ projectData, onUpdateProjectData, onRefineWithAi, onRegenerateFullScript, onNextStep, isLoading }) => {
+      const [editingTitle, setEditingTitle] = useState(false);
+      const [titleInput, setTitleInput] = useState(projectData.title);
+      const [refineInput, setRefineInput] = useState('');
+      const [editingCharId, setEditingCharId] = useState(null);
+      const [editingNarrative, setEditingNarrative] = useState(false);
+      const [narrativeInput, setNarrativeInput] = useState(projectData.scriptNarrative);
+      const [showRegenerateModal, setShowRegenerateModal] = useState(false);
+      const refineInputRef = useRef(null);
+
+      const handleSaveTitle = () => {
+        if (titleInput.trim()) onUpdateProjectData({ ...projectData, title: titleInput.trim() });
+        setEditingTitle(false);
+      };
+
+      const handleConfirmRegenerate = async () => {
+        setShowRegenerateModal(false);
+        await onRegenerateFullScript();
+      };
+
+      const handleUpdateChar = (id, field, value) => {
+        const updatedChars = projectData.characters.map((c) => c.id === id ? { ...c, [field]: value } : c);
+        onUpdateProjectData({ ...projectData, characters: updatedChars });
+      };
+
+      const handleAddChar = () => {
+        const newChar = {
+          id: `char_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          name: 'Nhân vật mới',
+          age: '25 tuổi',
+          role: 'Phụ',
+          appearance: 'Gương mặt thanh tú, tóc đen tự nhiên, phong cách năng động.',
+        };
+        onUpdateProjectData({ ...projectData, characters: [...projectData.characters, newChar] });
+        setEditingCharId(newChar.id);
+      };
+
+      const handleDeleteChar = (id) => {
+        const updatedChars = projectData.characters.filter((c) => c.id !== id);
+        onUpdateProjectData({ ...projectData, characters: updatedChars });
+      };
+
+      const handleSaveNarrative = () => {
+        onUpdateProjectData({ ...projectData, scriptNarrative: narrativeInput });
+        setEditingNarrative(false);
+      };
+
+      const handleRefineSubmit = async (e) => {
+        e.preventDefault();
+        if (!refineInput.trim()) return;
+        await onRefineWithAi(refineInput.trim());
+        setRefineInput('');
+      };
+
+      return (
+        <div className="max-w-5xl mx-auto py-6 px-4 sm:px-6 pb-28">
+          {/* Block 1: Unified Title & AI Suggestion Card */}
+          <div className="mb-4 sm:mb-6 bg-slate-800 border border-slate-700 rounded-2xl p-4 sm:p-5 shadow-lg space-y-3">
+            {/* Title & Action Buttons Row */}
+            <div className="flex flex-row items-center justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                {editingTitle ? (
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={titleInput}
+                      onChange={(e) => setTitleInput(e.target.value)}
+                      className="flex-1 px-3 py-1.5 bg-slate-900/50 border border-indigo-500 rounded-xl text-base sm:text-lg font-bold text-white focus:outline-none"
+                      autoFocus
+                    />
+                    <button onClick={handleSaveTitle} className="px-3 py-1.5 bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl font-semibold text-xs shrink-0 cursor-pointer">
+                      Lưu
+                    </button>
+                    <button onClick={() => setEditingTitle(false)} className="px-2.5 py-1.5 bg-slate-700 text-slate-300 hover:text-white rounded-xl text-xs shrink-0 cursor-pointer">
+                      Hủy
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-400 shrink-0">
+                      Khối 1 — Tên dự án:
+                    </span>
+                    <h2 className="text-base sm:text-2xl font-extrabold text-white tracking-tight truncate min-w-0">
+                      {projectData.title}
+                    </h2>
+                  </div>
+                )}
+              </div>
+
+              {/* Action Buttons */}
+              {!editingTitle && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => {
+                      setTitleInput(projectData.title);
+                      setEditingTitle(true);
+                    }}
+                    title="Đổi tên dự án"
+                    className="px-2 sm:px-3 py-1.5 rounded-xl bg-slate-700/50 hover:bg-slate-600 text-slate-200 text-xs font-semibold border border-slate-600/50 flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                  >
+                    <Icons.Pencil className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden sm:inline">Đổi tên</span>
+                  </button>
+
+                  <button
+                    onClick={() => setShowRegenerateModal(true)}
+                    disabled={isLoading}
+                    title="Viết lại kịch bản"
+                    className="px-2 sm:px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 shrink-0 cursor-pointer"
+                  >
+                    <Icons.RotateCcw className={`w-3.5 h-3.5 shrink-0 ${isLoading ? 'animate-spin' : ''}`} />
+                    <span className="hidden sm:inline">Viết lại kịch bản</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* AI Prompt Sub-text */}
+            <div className="flex items-center gap-2 text-xs text-slate-400 bg-slate-900/40 p-2.5 rounded-xl border border-slate-700/40">
+              <Icons.RotateCcw className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+              <p className="min-w-0 flex-1 leading-snug">
+                <span className="font-semibold text-slate-200">Chưa ưng ý với kịch bản này?</span>{' '}
+                <span className="text-slate-400">Sinh phiên bản kịch bản & nhân vật hoàn toàn mới từ ý tưởng ban đầu.</span>
+              </p>
+            </div>
+          </div>
+
+          {showRegenerateModal && (
+            <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-slate-800 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center shrink-0">
+                    <Icons.RotateCcw className="w-5 h-5" />
+                  </div>
+                  <h3 className="font-bold text-slate-100 text-base">Xác nhận viết lại toàn bộ kịch bản</h3>
+                </div>
+                <p className="text-sm text-slate-300 bg-slate-900/60 p-3.5 rounded-xl border border-slate-700">
+                  Toàn bộ nhân vật và kịch bản hiện tại sẽ bị thay thế, bạn có chắc chắn?
+                </p>
+                <div className="flex justify-end gap-3">
+                  <button onClick={() => setShowRegenerateModal(false)} className="px-4 py-2 bg-slate-700 text-slate-300 rounded-xl text-xs font-medium">
+                    Hủy
+                  </button>
+                  <button onClick={handleConfirmRegenerate} disabled={isLoading} className="px-5 py-2 bg-indigo-600 text-white font-bold rounded-xl text-xs shadow-lg">
+                    Đồng ý viết lại
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Characters Block */}
+          <div className="mb-4 sm:mb-6 bg-slate-800 border border-slate-700 rounded-2xl p-4 sm:p-5 shadow-lg">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-400 block">Khối 2 — Danh sách nhân vật</span>
+                <p className="text-xs text-slate-400">Mô tả ngoại hình này sẽ làm gốc cho prompt ảnh nhân vật ở Bước 2.</p>
+              </div>
+              <button onClick={handleAddChar} title="Thêm nhân vật" className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-700/50 hover:bg-slate-600 text-slate-200 text-xs font-semibold border border-slate-600/50 flex items-center justify-center gap-1.5 transition-colors shrink-0 cursor-pointer">
+                <Icons.Plus className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Thêm nhân vật</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {projectData.characters.map((char) => {
+                const isEditingThis = editingCharId === char.id;
+                return (
+                  <div key={char.id} className="bg-slate-900/50 border border-slate-700 rounded-xl p-4 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-full bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center font-bold text-sm shrink-0">
+                            <Icons.User className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h4 className="font-bold text-slate-100 text-sm">{char.name}</h4>
+                            <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                              <span>{char.age}</span>
+                              <span>•</span>
+                              <span className="text-amber-400">{char.role}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          <button onClick={() => setEditingCharId(isEditingThis ? null : char.id)} className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800">
+                            <Icons.Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          {projectData.characters.length > 1 && (
+                            <button onClick={() => handleDeleteChar(char.id)} className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-800">
+                              <Icons.Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {isEditingThis ? (
+                        <div className="space-y-2 mt-3 pt-3 border-t border-slate-800 text-xs">
+                          <div>
+                            <label className="text-slate-400 block mb-1">Tên nhân vật:</label>
+                            <input type="text" value={char.name} onChange={(e) => handleUpdateChar(char.id, 'name', e.target.value)} className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-white" />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="text-slate-400 block mb-1">Tuổi:</label>
+                              <input type="text" value={char.age} onChange={(e) => handleUpdateChar(char.id, 'age', e.target.value)} className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-white" />
+                            </div>
+                            <div>
+                              <label className="text-slate-400 block mb-1">Vai trò:</label>
+                              <input type="text" value={char.role} onChange={(e) => handleUpdateChar(char.id, 'role', e.target.value)} className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-white" />
+                            </div>
+                          </div>
+                          <div>
+                            <label className="text-slate-400 block mb-1">Mô tả ngoại hình:</label>
+                            <textarea rows={3} value={char.appearance} onChange={(e) => handleUpdateChar(char.id, 'appearance', e.target.value)} className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-white" />
+                          </div>
+                          <button onClick={() => setEditingCharId(null)} className="w-full py-1.5 bg-indigo-600 text-white rounded-lg font-semibold text-xs">Xong</button>
+                        </div>
+                      ) : (
+                        <div className="p-2.5 bg-slate-900/60 rounded-lg border border-slate-800 text-xs text-slate-300 leading-relaxed mt-2">
+                          <span className="font-semibold text-slate-400 block mb-0.5">Ngoại hình:</span>
+                          {char.appearance}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Detailed Script Narrative Block */}
+          <div className="mb-4 sm:mb-6 bg-slate-800 border border-slate-700 rounded-2xl p-4 sm:p-5 shadow-lg">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-400 block">Khối 3 — Kịch bản chi tiết (Văn xuôi)</span>
+                <p className="text-xs text-slate-400">Kịch bản trình bày dạng truyện ngắn, phân đoạn nhịp nhàng với lời thoại nằm riêng từng dòng.</p>
+              </div>
+              {!editingNarrative && (
+                <button onClick={() => { setNarrativeInput(projectData.scriptNarrative); setEditingNarrative(true); }} title="Chỉnh sửa văn bản" className="px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-200 bg-slate-700/50 hover:bg-slate-600 rounded-xl border border-slate-600/50 flex items-center justify-center gap-1.5 transition-colors shrink-0 cursor-pointer">
+                  <Icons.Pencil className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Chỉnh sửa</span>
+                </button>
+              )}
+            </div>
+
+            {editingNarrative ? (
+              <div className="space-y-3">
+                <textarea rows={12} value={narrativeInput} onChange={(e) => setNarrativeInput(e.target.value)} className="w-full p-4 bg-slate-900 border border-indigo-500 rounded-xl text-slate-100 text-sm sm:text-base leading-relaxed sm:leading-7 focus:outline-none whitespace-pre-wrap font-sans" />
+                <div className="flex items-center justify-end gap-2">
+                  <button onClick={() => setEditingNarrative(false)} className="px-4 py-2 bg-slate-700 text-slate-300 rounded-xl text-xs font-medium cursor-pointer">Hủy</button>
+                  <button onClick={handleSaveNarrative} className="px-5 py-2 bg-indigo-500 text-white rounded-xl font-semibold text-xs cursor-pointer shadow-md">Lưu kịch bản</button>
+                </div>
+              </div>
+            ) : (
+              <div className="p-4 sm:p-6 bg-slate-900/50 border border-slate-700/70 rounded-xl text-slate-200 text-sm sm:text-base leading-relaxed sm:leading-7 whitespace-pre-wrap font-sans">
+                {projectData.scriptNarrative}
+              </div>
+            )}
+          </div>
+
+          {/* AI Refinement */}
+          <div className="mb-6 bg-slate-800 border border-slate-700 rounded-2xl p-4 sm:p-5 shadow-lg">
+            <label className="block text-[10px] font-bold uppercase tracking-widest text-amber-400 mb-1.5">
+              Muốn sửa gì không? (Gửi yêu cầu cho Gemini AI)
+            </label>
+            <p className="text-xs text-slate-400 mb-3">
+              Nhập yêu cầu (ví dụ: "Đổi tên nhân vật nam thành Tuấn", "Thêm 1 cảnh ở quán cà phê", "Cho kịch bản hài hước hơn").
+            </p>
+            <form onSubmit={handleRefineSubmit} className="flex gap-2">
+              <input
+                ref={refineInputRef}
+                type="text"
+                value={refineInput}
+                onChange={(e) => setRefineInput(e.target.value)}
+                placeholder="Nhập yêu cầu sửa kịch bản..."
+                disabled={isLoading}
+                className="flex-1 px-4 py-3 bg-slate-900/50 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-amber-400"
+              />
+              <button
+                type="submit"
+                disabled={isLoading || !refineInput.trim()}
+                title="Gửi yêu cầu sửa"
+                className="px-3 sm:px-5 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 shrink-0 cursor-pointer"
+              >
+                {isLoading ? <div className="w-4 h-4 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin shrink-0" /> : <Icons.Send className="w-4 h-4 shrink-0" />}
+                <span className="hidden sm:inline">Gửi yêu cầu</span>
+              </button>
+            </form>
+          </div>
+
+          {/* Bottom Nav Bar */}
+          <BottomBar
+            onLeftClick={() => { refineInputRef.current?.focus(); refineInputRef.current?.scrollIntoView({ behavior: 'smooth' }); }}
+            onRightClick={onNextStep}
+            isRightDisabled={isLoading}
+          />
+        </div>
+      );
+    };
+
+    // --- COMPONENT: STEP 2 REFERENCE PROMPTS ---
+    const Step2ReferencePrompts = ({ projectData, onUpdateProjectData, onGenerateReferencePrompts, onNextStep, onGoToStep1, isScriptModifiedAfterGenerate, isLoading }) => {
+      const [showStyleModal, setShowStyleModal] = useState(false);
+      const [showRatioModal, setShowRatioModal] = useState(false);
+      const [includeNameTags, setIncludeNameTags] = useState(projectData.includeNameTags ?? false);
+      const [isGroupPromptOutdated, setIsGroupPromptOutdated] = useState(false);
+      const [advConfig, setAdvConfig] = useState(loadAdvancedPromptConfig);
+
+      useEffect(() => {
+        const handleConfigSync = () => {
+          setAdvConfig(loadAdvancedPromptConfig());
+        };
+        window.addEventListener('adv_config_updated', handleConfigSync);
+        window.addEventListener('storage', handleConfigSync);
+        return () => {
+          window.removeEventListener('adv_config_updated', handleConfigSync);
+          window.removeEventListener('storage', handleConfigSync);
+        };
+      }, []);
+
+      const [editingCharKey, setEditingCharKey] = useState(null);
+      const [editPromptEn, setEditPromptEn] = useState('');
+      const [editPromptVi, setEditPromptVi] = useState('');
+
+      const isIndividualComplete =
+        projectData.individualCharacterPrompts &&
+        projectData.individualCharacterPrompts.length > 0 &&
+        projectData.individualCharacterPrompts.length === (projectData.characters || []).length &&
+        projectData.individualCharacterPrompts.every((item) => item.prompt && item.prompt.trim().length > 0);
+
+      useEffect(() => {
+        if (projectData.includeNameTags !== undefined && projectData.includeNameTags !== includeNameTags) {
+          setIncludeNameTags(projectData.includeNameTags);
+        }
+      }, [projectData.includeNameTags]);
+
+      useEffect(() => {
+        if (
+          isIndividualComplete &&
+          projectData.characterReferencePromptVi &&
+          !projectData.characterReferencePromptVi.includes('\n')
+        ) {
+          const rebuilt = buildGroupCharacterPrompt({
+            characters: projectData.characters,
+            individualCharacterPrompts: projectData.individualCharacterPrompts,
+            style: projectData.style,
+            includeNameTags,
+          });
+          if (rebuilt.promptVi && rebuilt.promptVi !== projectData.characterReferencePromptVi) {
+            onUpdateProjectData({
+              ...projectData,
+              characterReferencePrompt: rebuilt.prompt,
+              characterReferencePromptVi: rebuilt.promptVi,
+            });
+          }
+        }
+      }, [isIndividualComplete, projectData.characterReferencePromptVi, projectData.characters, projectData.individualCharacterPrompts, projectData.style, includeNameTags]);
+
+      const handleSelectStyle = async (newStyle) => {
+        setShowStyleModal(false);
+        onUpdateProjectData({ ...projectData, style: newStyle });
+        await onGenerateReferencePrompts(newStyle, projectData.aspectRatio);
+      };
+
+      const handleSelectRatio = async (newRatio) => {
+        setShowRatioModal(false);
+        onUpdateProjectData({ ...projectData, aspectRatio: newRatio });
+        await onGenerateReferencePrompts(projectData.style, newRatio);
+      };
+
+      const handleSetGlobalLang = (newLang) => {
+        onUpdateProjectData({
+          ...projectData,
+          globalLang: newLang,
+        });
+      };
+
+      const reformatGroupPrompt = (currentIndPrompts, nameTagsState) => {
+        return buildGroupCharacterPrompt({
+          characters: projectData.characters,
+          individualCharacterPrompts: currentIndPrompts,
+          style: projectData.style,
+          includeNameTags: nameTagsState,
+        });
+      };
+
+      const handleToggleNameTags = () => {
+        const nextVal = !includeNameTags;
+        setIncludeNameTags(nextVal);
+
+        const updatedIndividual = (projectData.individualCharacterPrompts || []).map((ind, idx) =>
+          formatIndividualPrompt(ind, nextVal, idx)
+        );
+
+        const rebuilt = reformatGroupPrompt(updatedIndividual, nextVal);
+
+        onUpdateProjectData({
+          ...projectData,
+          includeNameTags: nextVal,
+          individualCharacterPrompts: updatedIndividual,
+          characterReferencePrompt: rebuilt.prompt,
+          characterReferencePromptVi: rebuilt.promptVi,
+        });
+        setIsGroupPromptOutdated(false);
+      };
+
+      const handleRebuildGroupPrompt = () => {
+        if (!isIndividualComplete) return;
+
+        const rebuilt = reformatGroupPrompt(projectData.individualCharacterPrompts || [], includeNameTags);
+
+        onUpdateProjectData({
+          ...projectData,
+          includeNameTags,
+          characterReferencePrompt: rebuilt.prompt,
+          characterReferencePromptVi: rebuilt.promptVi,
+        });
+        setIsGroupPromptOutdated(false);
+      };
+
+      const handleStartEditIndividual = (item, key) => {
+        setEditingCharKey(key);
+        setEditPromptEn(item.prompt || '');
+        setEditPromptVi(item.promptVi || '');
+      };
+
+      const handleSaveIndividualEdit = (key) => {
+        const updatedList = (projectData.individualCharacterPrompts || []).map((item, idx) => {
+          const itemKey = item.characterId || item.characterName || `char_${idx}`;
+          if (itemKey === key) {
+            return {
+              ...item,
+              prompt: editPromptEn,
+              promptVi: editPromptVi,
+            };
+          }
+          return item;
+        });
+
+        onUpdateProjectData({
+          ...projectData,
+          individualCharacterPrompts: updatedList,
+        });
+
+        setIsGroupPromptOutdated(true);
+        setEditingCharKey(null);
+      };
+
+      return (
+        <div className="max-w-5xl mx-auto py-6 px-4 sm:px-6 pb-28 space-y-6">
+          {isScriptModifiedAfterGenerate && (
+            <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-amber-300 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
+              <div className="flex items-center gap-2">
+                <Icons.AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>⚠️ Kịch bản ở Tab 1 đã thay đổi — nhấn 'Tạo lại theo kịch bản mới' để đồng bộ.</span>
+              </div>
+              <button onClick={() => onGenerateReferencePrompts(projectData.style, projectData.aspectRatio)} disabled={isLoading} className="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-xs shrink-0 disabled:opacity-50">
+                {isLoading ? 'Đang tạo lại...' : 'Tạo lại theo kịch bản mới'}
+              </button>
+            </div>
+          )}
+
+          <div className="bg-slate-800 border border-slate-700 rounded-2xl p-3 sm:p-4 shadow-lg flex flex-row items-center divide-x divide-slate-700/80">
+            <div className="flex-1 flex items-center gap-2 sm:gap-3 px-1 sm:px-2 min-w-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
+                <Icons.Maximize className="w-4 h-4 sm:w-5 sm:h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="text-[9px] sm:text-[10px] text-slate-400 block font-bold uppercase tracking-wider truncate">TỈ LỆ KHUNG HÌNH</span>
+                <span className="text-xs sm:text-sm font-bold text-slate-100 truncate block">{projectData.aspectRatio || "9:16"}</span>
+              </div>
+              <button onClick={() => setShowRatioModal(true)} className="ml-auto px-2 sm:px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-[10px] sm:text-xs font-semibold border border-slate-600 transition-colors cursor-pointer shrink-0">
+                Đổi
+              </button>
+            </div>
+
+            <div className="flex-1 flex items-center gap-2 sm:gap-3 px-1 sm:px-2 pl-2.5 sm:pl-4 min-w-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
+                <Icons.Palette className="w-4 h-4 sm:w-5 sm:h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="text-[9px] sm:text-[10px] text-slate-400 block font-bold uppercase tracking-wider truncate">PHONG CÁCH</span>
+                <span className="text-xs sm:text-sm font-bold text-slate-100 truncate block">{projectData.style || "Hiện thực"}</span>
+              </div>
+              <button onClick={() => setShowStyleModal(true)} className="ml-auto px-2 sm:px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-[10px] sm:text-xs font-semibold border border-slate-600 transition-colors cursor-pointer shrink-0">
+                Đổi
+              </button>
+            </div>
+          </div>
+
+          {/* SECTION 1: ENVIRONMENT PROMPTS (FIRST) */}
+          <div className="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-lg space-y-4">
+            <div className="flex items-center gap-2 border-b border-slate-700/80 pb-3">
+              <Icons.MapPin className="w-5 h-5 text-emerald-400" />
+              <div>
+                <h3 className="font-bold text-slate-100 text-base">Prompt ảnh môi trường (Environment Reference Prompts)</h3>
+                <p className="text-xs text-slate-400">Mỗi địa điểm duy nhất có 1 prompt bối cảnh: Không người • Không chữ.</p>
+              </div>
+            </div>
+            {projectData.environmentPrompts && projectData.environmentPrompts.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {projectData.environmentPrompts.map((envItem, idx) => (
+                  <div key={idx} className="bg-slate-900/50 border border-slate-700/80 rounded-xl p-4 flex flex-col justify-between h-full">
+                    <PromptCard
+                      title={`Địa điểm: ${envItem.location}`}
+                      promptText={processAdvancedPrompt(envItem.prompt || '', advConfig.configTextA, advConfig.isActiveA)}
+                      displayText={processAdvancedPrompt(envItem.promptVi || envItem.prompt || '', advConfig.configTextA, advConfig.isActiveA)}
+                      lang={projectData.globalLang || 'vi'}
+                      className="h-full"
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-4 text-center text-slate-400 text-xs bg-slate-900/50 rounded-xl border border-slate-700">
+                Đang khởi tạo prompt môi trường...
+              </div>
+            )}
+          </div>
+
+          {/* SECTION 2: INDIVIDUAL CHARACTER PROMPTS (SECOND) */}
+          <div className="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-lg space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-700/80 pb-3">
+              <div className="flex items-center gap-2">
+                <Icons.User className="w-5 h-5 text-indigo-400" />
+                <div>
+                  <h3 className="font-bold text-slate-100 text-base">Prompt ảnh mẫu riêng cho từng nhân vật (Individual Character Prompts)</h3>
+                  <p className="text-xs text-slate-400">Prompt tham chiếu tạo hình riêng cho từng nhân vật.</p>
+                </div>
+              </div>
+
+              {/* Name Tag Toggle */}
+              <div className="flex items-center gap-3 bg-slate-900/80 px-3.5 py-1.5 rounded-xl border border-slate-700/80 self-start sm:self-auto">
+                <Icons.Tag className="w-4 h-4 text-indigo-400 shrink-0" />
+                <span className="text-xs font-semibold text-slate-200">Gắn nhãn tên dưới chân:</span>
+                <button
+                  type="button"
+                  onClick={handleToggleNameTags}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                    includeNameTags ? 'bg-indigo-600' : 'bg-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      includeNameTags ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+                <span className="text-[11px] font-bold text-indigo-300 w-8">{includeNameTags ? 'BẬT' : 'TẮT'}</span>
+              </div>
+            </div>
+
+            {projectData.individualCharacterPrompts && projectData.individualCharacterPrompts.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {projectData.individualCharacterPrompts.map((indivItem, idx) => {
+                  const charKey = indivItem.characterId || indivItem.characterName || `char_${idx}`;
+                  const isEditing = editingCharKey === charKey;
+
+                  return (
+                    <div key={charKey} className="bg-slate-900/50 border border-slate-700/80 rounded-xl p-4 flex flex-col justify-between h-full">
+                      {isEditing ? (
+                        <div className="space-y-3 bg-slate-950 p-4 rounded-xl border border-indigo-500/50">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-indigo-300">Chỉnh sửa prompt: {indivItem.characterName}</span>
+                            <div className="flex gap-2">
+                              <button
+                                onClick={() => setEditingCharKey(null)}
+                                className="px-2.5 py-1 bg-slate-800 text-slate-300 hover:bg-slate-700 rounded-lg text-xs"
+                              >
+                                Hủy
+                              </button>
+                              <button
+                                onClick={() => handleSaveIndividualEdit(charKey)}
+                                className="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg text-xs flex items-center gap-1"
+                              >
+                                <Icons.Check className="w-3.5 h-3.5" />
+                                <span>Lưu thay đổi</span>
+                              </button>
+                            </div>
+                          </div>
+                          <div>
+                            <label className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Prompt tiếng Anh (EN):</label>
+                            <textarea
+                              value={editPromptEn}
+                              onChange={(e) => setEditPromptEn(e.target.value)}
+                              rows={3}
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Bản dịch tiếng Việt (VI):</label>
+                            <textarea
+                              value={editPromptVi}
+                              onChange={(e) => setEditPromptVi(e.target.value)}
+                              rows={2}
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <PromptCard
+                          title={`Nhân vật: ${indivItem.characterName}`}
+                          promptText={processAdvancedPrompt(indivItem.prompt || '', advConfig.configTextA, advConfig.isActiveA)}
+                          displayText={processAdvancedPrompt(indivItem.promptVi || indivItem.prompt || '', advConfig.configTextA, advConfig.isActiveA)}
+                          lang={projectData.globalLang || 'vi'}
+                          className="h-full"
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="p-4 text-center text-slate-400 text-xs bg-slate-900/50 rounded-xl border border-slate-700">
+                Prompt ảnh riêng cho từng nhân vật sẽ tự động xuất hiện tại đây sau khi sinh prompt tham chiếu.
+              </div>
+            )}
+          </div>
+
+          {/* SECTION 3: ALL CHARACTERS GROUP REFERENCE PROMPT (THIRD / BOTTOM) */}
+          <div className="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-lg space-y-4">
+            <div className="flex items-center gap-2 border-b border-slate-700/80 pb-3">
+              <Icons.Users className="w-5 h-5 text-purple-400" />
+              <div>
+                <h3 className="font-bold text-slate-100 text-base">Tất cả nhân vật (Ảnh gộp tham chiếu - Group Reference)</h3>
+                <p className="text-xs text-slate-400">Tổng hợp từ prompt riêng của tất cả nhân vật. Khung ngang dàn hàng ngang nguyên mẫu.</p>
+              </div>
+            </div>
+
+            {/* Outdated Warning Banner */}
+            {isGroupPromptOutdated && (
+              <div className="p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-xl text-amber-300 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 shadow-md">
+                <div className="flex items-center gap-2">
+                  <Icons.AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>Dữ liệu nhân vật đã thay đổi, nên tạo lại ảnh gộp.</span>
+                </div>
+                <button
+                  onClick={handleRebuildGroupPrompt}
+                  disabled={!isIndividualComplete}
+                  className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-lg text-xs shrink-0 transition-all shadow-sm disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                >
+                  <Icons.RefreshCw className="w-3.5 h-3.5" />
+                  <span>Tạo lại ảnh gộp</span>
+                </button>
+              </div>
+            )}
+
+            <PromptCard
+              title="Tất cả nhân vật (Ảnh gộp tham chiếu)"
+              promptText={processAdvancedPrompt(projectData.characterReferencePrompt || "Đang khởi tạo prompt nhân vật...", advConfig.configTextA, advConfig.isActiveA)}
+              displayText={processAdvancedPrompt(projectData.characterReferencePromptVi || '', advConfig.configTextA, advConfig.isActiveA)}
+              lang={projectData.globalLang || 'vi'}
+            />
+
+            {/* Muted Note & Rebuild Button */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-slate-400 text-xs italic bg-slate-900/40 p-3 rounded-xl border border-slate-700/50">
+              <span>* Ảnh nhóm nhiều người luôn dùng 16:9, không theo tỉ lệ đã chọn ở trên.</span>
+
+              {!isIndividualComplete ? (
+                <span className="text-amber-400/90 font-medium not-italic text-[11px] bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/20">
+                  ⚠️ Cần đủ prompt riêng từng nhân vật trước khi gộp
+                </span>
+              ) : (
+                <button
+                  onClick={handleRebuildGroupPrompt}
+                  className="px-3 py-1.5 bg-indigo-600/80 hover:bg-indigo-600 text-white font-semibold rounded-lg text-xs not-italic transition-all flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+                >
+                  <Icons.RefreshCw className="w-3.5 h-3.5" />
+                  <span>Cập nhật / Tạo lại ảnh gộp</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Style Modal */}
+          {showStyleModal && (
+            <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-slate-800 border border-slate-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+                <h3 className="font-bold text-slate-100 text-base">Chọn phong cách hình ảnh</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-80 overflow-y-auto p-1">
+                  {VISUAL_STYLES.map((styleOpt) => (
+                    <button
+                      key={styleOpt.id}
+                      onClick={() => handleSelectStyle(styleOpt.id)}
+                      className={`text-left p-3 rounded-xl border text-xs transition-all ${
+                        projectData.style === styleOpt.id
+                          ? 'bg-indigo-500/20 border-indigo-500 text-indigo-300 font-bold'
+                          : 'bg-slate-900/50 border-slate-700 text-slate-300 hover:bg-slate-700'
+                      }`}
+                    >
+                      <div className="font-semibold mb-0.5">{styleOpt.name}</div>
+                      <div className="text-[10px] text-slate-400 line-clamp-1">{styleOpt.promptTag}</div>
+                    </button>
+                  ))}
+                </div>
+                <div className="flex justify-end">
+                  <button onClick={() => setShowStyleModal(false)} className="px-4 py-2 bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold">Hủy</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Ratio Modal */}
+          {showRatioModal && (
+            <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-slate-800 border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+                <h3 className="font-bold text-slate-100 text-base">Chọn tỉ lệ khung hình</h3>
+                <div className="space-y-2">
+                  {ASPECT_RATIOS.map((ratioOpt) => (
+                    <button
+                      key={ratioOpt.value}
+                      onClick={() => handleSelectRatio(ratioOpt.value)}
+                      className={`w-full text-left p-3 rounded-xl border text-xs transition-all flex items-center justify-between ${
+                        projectData.aspectRatio === ratioOpt.value
+                          ? 'bg-indigo-500/20 border-indigo-500 text-indigo-300 font-bold'
+                          : 'bg-slate-900/50 border-slate-700 text-slate-300 hover:bg-slate-700'
+                      }`}
+                    >
+                      <div>
+                        <div className="font-semibold">{ratioOpt.label}</div>
+                        <div className="text-[10px] text-slate-400">{ratioOpt.desc}</div>
+                      </div>
+                      {projectData.aspectRatio === ratioOpt.value && <Icons.CheckCircle2 className="w-4 h-4 text-indigo-400" />}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex justify-end">
+                  <button onClick={() => setShowRatioModal(false)} className="px-4 py-2 bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold">Hủy</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Bottom Bar */}
+          <BottomBar
+            onLeftClick={onGoToStep1}
+            onRightClick={onNextStep}
+            isRightDisabled={isLoading}
+          />
+        </div>
+      );
+    };
+
+    // --- ADVANCED PROMPT CONFIG UTILS & COMPONENT ---
+    const ADVANCED_CONFIG_STORAGE_KEY = 'video_script_studio_adv_prompt_config_v3';
+
+    const PLACEHOLDER_CONFIG_A = `💡 Hướng dẫn cấu hình Prompt Ảnh:
+< Chèn vào ĐẦU câu (Ví dụ: < Dùng ảnh tham chiếu [REF-01],)
+> Chèn vào CUỐI câu (Ví dụ: > tỉ lệ khung hình 9:16, nét căng)
+# Tạm ẩn dòng này (Ví dụ: # < phong cách 3D)
+(Dòng không có ký tự <, >, # ở đầu sẽ bị BỎ QUA)`;
+
+    const PLACEHOLDER_CONFIG_B = `💡 Hướng dẫn cấu hình Prompt Video:
+< Chèn vào ĐẦU câu (Ví dụ: < Dùng video tham chiếu [MOTION-01],)
+> Chèn vào CUỐI câu (Ví dụ: > góc quay zoom chậm vào mặt)
+# Tạm ẩn dòng này (Ví dụ: # > tốc độ 60fps)
+(Dòng không có ký tự <, >, # ở đầu sẽ bị BỎ QUA)`;
+
+    const DEFAULT_ADV_CONFIG = {
+      isActiveA: false,
+      configTextA: '',
+      isActiveB: false,
+      configTextB: '',
+    };
+
+    const loadAdvancedPromptConfig = () => {
+      try {
+        const saved = localStorage.getItem(ADVANCED_CONFIG_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && typeof parsed === 'object') {
+            return {
+              isActiveA: typeof parsed.isActiveA === 'boolean' ? parsed.isActiveA : false,
+              configTextA: typeof parsed.configTextA === 'string' ? parsed.configTextA : '',
+              isActiveB: typeof parsed.isActiveB === 'boolean' ? parsed.isActiveB : false,
+              configTextB: typeof parsed.configTextB === 'string' ? parsed.configTextB : '',
+            };
+          }
+        }
+      } catch (e) {
+        console.warn('Failed to load advanced prompt config from localStorage:', e);
+      }
+      return DEFAULT_ADV_CONFIG;
+    };
+
+    function processAdvancedPrompt(original, configText, isActive) {
+      if (!original) return '';
+      if (!isActive || !configText) return original;
+
+      let cleaned = original;
+      const hardcodedNegatives = [
+        /,\s*no text,\s*no watermark,\s*no logo/gi,
+        /,\s*no text,\s*no logo,\s*no watermark/gi,
+        /,\s*no text/gi,
+        /,\s*no watermark/gi,
+        /,\s*no logo/gi,
+      ];
+
+      hardcodedNegatives.forEach((pattern) => {
+        cleaned = cleaned.replace(pattern, '');
+      });
+      cleaned = cleaned.trim();
+
+      const lines = configText.split('\n');
+      const prefixes = [];
+      const suffixes = [];
+
+      lines.forEach((line) => {
+        const trimmed = line.trim();
+        if (!trimmed || /^(\/\/|#)/.test(trimmed)) return; // Ignore empty / comments / hidden lines
+
+        if (trimmed.startsWith('<')) {
+          const content = trimmed.substring(1).trim();
+          if (content) {
+            prefixes.push(content);
+          }
+        } else if (trimmed.startsWith('>')) {
+          const content = trimmed.substring(1).trim();
+          if (content) {
+            suffixes.push(content);
+          }
+        }
+        // Lines not starting with '<', '>', '#' are skipped (ignored)
+      });
+
+      const final = [prefixes.join(' '), cleaned, suffixes.join(' ')]
+        .filter(Boolean)
+        .join(' ');
+
+      return final.trim();
+    }
+
+    const formatPromptWithPrefixSuffix = (rawPrompt, prefix = '', suffix = '') => {
+      if (!rawPrompt) return '';
+      const lines = [];
+      if (prefix) lines.push(`< ${prefix.trim()}`);
+      if (suffix) lines.push(`> ${suffix.trim()}`);
+      return processAdvancedPrompt(rawPrompt, lines.join('\n'), true);
+    };
+
+    const AdvancedPromptConfig = ({ config, onChange }) => {
+      const [isOpen, setIsOpen] = useState(false);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(ADVANCED_CONFIG_STORAGE_KEY, JSON.stringify(config));
+          window.dispatchEvent(new Event('adv_config_updated'));
+        } catch (e) {
+          console.warn('Failed to save advanced prompt config:', e);
+        }
+      }, [config]);
+
+      return (
+        <div className="bg-slate-800/90 border border-slate-700/80 rounded-2xl overflow-hidden shadow-xl transition-all">
+          {/* Header Accordion */}
+          <div
+            onClick={() => setIsOpen(!isOpen)}
+            className="p-3.5 sm:p-5 flex items-center justify-between cursor-pointer hover:bg-slate-700/40 transition-colors select-none"
+          >
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
+                <Icons.Sliders className="w-4 h-4 sm:w-5 sm:h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-bold text-white truncate">
+                  Cấu hình Prompt Nâng cao
+                </h3>
+                <p className="text-[11px] sm:text-xs text-slate-400 truncate">
+                  Tự động chèn Tiền tố & Hậu tố/Điều cấm vào mọi cảnh ở Tab 3
+                </p>
+              </div>
+            </div>
+
+            <div className="text-slate-400 p-1 shrink-0 ml-auto">
+              {isOpen ? <Icons.ChevronUp className="w-4 h-4 sm:w-5 sm:h-5" /> : <Icons.ChevronDown className="w-4 h-4 sm:w-5 sm:h-5" />}
+            </div>
+          </div>
+
+          {/* Expanded Dual-Column Grid Layout */}
+          {isOpen && (
+            <div className="p-4 sm:p-5 border-t border-slate-700/80 bg-slate-900/60">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+                {/* KHỐI A — CẤU HÌNH PROMPT ẢNH */}
+                <div className="space-y-2 flex flex-col">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-400 tracking-wider uppercase">
+                    <Icons.ImageIcon className="w-4 h-4 text-indigo-400" />
+                    <span>KHỐI A — CẤU HÌNH PROMPT ẢNH</span>
+                  </div>
+
+                  <div className="bg-slate-800/80 border border-slate-700/70 rounded-2xl p-4 flex-1 flex flex-col justify-between space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold text-slate-200">
+                        Nội dung cấu hình
+                      </span>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider">
+                          KÍCH HOẠT
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onChange({ ...config, isActiveA: !config.isActiveA })}
+                          title={config.isActiveA ? 'Tắt cấu hình khối Ảnh' : 'Bật cấu hình khối Ảnh'}
+                          className={`w-9 h-5 rounded-full p-0.5 transition-colors relative flex items-center cursor-pointer border ${
+                            config.isActiveA
+                              ? 'bg-indigo-600 border-indigo-400 shadow-indigo-500/20'
+                              : 'bg-slate-700 border-slate-600'
+                          }`}
+                        >
+                          <div
+                            className={`w-3.5 h-3.5 rounded-full bg-white transition-transform ${
+                              config.isActiveA ? 'translate-x-4' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+
+                    <textarea
+                      rows={5}
+                      value={config.configTextA}
+                      onChange={(e) => onChange({ ...config, configTextA: e.target.value })}
+                      placeholder={PLACEHOLDER_CONFIG_A}
+                      className="w-full bg-slate-950 border border-slate-700/80 rounded-xl p-3 font-mono text-xs sm:text-sm text-slate-200 placeholder:text-slate-500 placeholder:leading-relaxed focus:outline-none focus:border-indigo-500/80 focus:ring-1 focus:ring-indigo-500/40 min-h-[140px] resize-y whitespace-pre-wrap leading-relaxed"
+                    />
+                  </div>
+                </div>
+
+                {/* KHỐI B — CẤU HÌNH PROMPT VIDEO */}
+                <div className="space-y-2 flex flex-col">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-400 tracking-wider uppercase">
+                    <Icons.Video className="w-4 h-4 text-amber-400" />
+                    <span>KHỐI B — CẤU HÌNH PROMPT VIDEO</span>
+                  </div>
+
+                  <div className="bg-slate-800/80 border border-slate-700/70 rounded-2xl p-4 flex-1 flex flex-col justify-between space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold text-slate-200">
+                        Nội dung cấu hình
+                      </span>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider">
+                          KÍCH HOẠT
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onChange({ ...config, isActiveB: !config.isActiveB })}
+                          title={config.isActiveB ? 'Tắt cấu hình khối Video' : 'Bật cấu hình khối Video'}
+                          className={`w-9 h-5 rounded-full p-0.5 transition-colors relative flex items-center cursor-pointer border ${
+                            config.isActiveB
+                              ? 'bg-amber-600 border-amber-400 shadow-amber-500/20'
+                              : 'bg-slate-700 border-slate-600'
+                          }`}
+                        >
+                          <div
+                            className={`w-3.5 h-3.5 rounded-full bg-white transition-transform ${
+                              config.isActiveB ? 'translate-x-4' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+
+                    <textarea
+                      rows={5}
+                      value={config.configTextB}
+                      onChange={(e) => onChange({ ...config, configTextB: e.target.value })}
+                      placeholder={PLACEHOLDER_CONFIG_B}
+                      className="w-full bg-slate-950 border border-slate-700/80 rounded-xl p-3 font-mono text-xs sm:text-sm text-slate-200 placeholder:text-slate-500 placeholder:leading-relaxed focus:outline-none focus:border-amber-500/80 focus:ring-1 focus:ring-amber-500/40 min-h-[140px] resize-y whitespace-pre-wrap leading-relaxed"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    // --- COMPONENT: STEP 3 SCENE PROMPTS ---
+    const Step3ScenePrompts = ({ projectData, onUpdateProjectData, onResetProject, onGenerateScenePrompts, onGoToStep1, isScriptModifiedAfterGenerate, isLoading }) => {
+      const [copiedAll, setCopiedAll] = useState(false);
+      const [copiedItemKey, setCopiedItemKey] = useState(null);
+      const [toast, setToast] = useState(null);
+      const [advConfig, setAdvConfig] = useState(loadAdvancedPromptConfig);
+      const toastTimerRef = useRef(null);
+
+      useEffect(() => {
+        const handleConfigSync = () => {
+          setAdvConfig(loadAdvancedPromptConfig());
+        };
+        window.addEventListener('adv_config_updated', handleConfigSync);
+        window.addEventListener('storage', handleConfigSync);
+        return () => {
+          window.removeEventListener('adv_config_updated', handleConfigSync);
+          window.removeEventListener('storage', handleConfigSync);
+        };
+      }, []);
+
+      useEffect(() => {
+        return () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); };
+      }, []);
+
+      const showToast = (type, message) => {
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        setToast({ id: Date.now(), type, message });
+        toastTimerRef.current = setTimeout(() => setToast(null), 3500);
+      };
+
+      const triggerCopyFeedback = (key) => {
+        setCopiedItemKey(key);
+        setTimeout(() => setCopiedItemKey(null), 1500);
+      };
+
+      const copyTextToClipboard = async (text) => {
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            return true;
+          }
+          const textarea = document.createElement('textarea');
+          textarea.value = text;
+          textarea.style.position = 'fixed';
+          textarea.style.left = '-9999px';
+          textarea.style.top = '-9999px';
+          document.body.appendChild(textarea);
+          textarea.focus();
+          textarea.select();
+          const successful = document.execCommand('copy');
+          document.body.removeChild(textarea);
+          return successful;
+        } catch (e) {
+          console.error('Copy fallback error:', e);
+          return false;
+        }
+      };
+
+      const handleCopyLocationPrompt = async (locationName, itemKey) => {
+        if (!locationName || locationName === 'N/A') return;
+        const cleanLoc = locationName.trim().toLowerCase();
+        const envPrompts = projectData.environmentPrompts || [];
+        const matched = envPrompts.find((e) => e.location && e.location.trim().toLowerCase() === cleanLoc) ||
+                        envPrompts.find((e) => e.location && (e.location.trim().toLowerCase().includes(cleanLoc) || cleanLoc.includes(e.location.trim().toLowerCase())));
+
+        if (matched) {
+          const globalLang = projectData.globalLang || 'vi';
+          const textToCopy = globalLang === 'vi' ? (matched.promptVi || matched.prompt) : matched.prompt;
+
+          if (textToCopy) {
+            const ok = await copyTextToClipboard(textToCopy);
+            if (ok) {
+              triggerCopyFeedback(itemKey);
+            }
+          }
+        }
+      };
+
+      const handleCopyCharacterPrompt = async (charName, itemKey) => {
+        if (!charName) return;
+        const cleanName = charName.trim().toLowerCase();
+        const indivPrompts = projectData.individualCharacterPrompts || [];
+        const matched = indivPrompts.find((c) => c.characterName && c.characterName.trim().toLowerCase() === cleanName) ||
+                        indivPrompts.find((c) => c.characterName && (c.characterName.trim().toLowerCase().includes(cleanName) || cleanName.includes(c.characterName.trim().toLowerCase())));
+
+        if (matched) {
+          const globalLang = projectData.globalLang || 'vi';
+          const textToCopy = globalLang === 'vi' ? (matched.promptVi || matched.prompt) : matched.prompt;
+
+          if (textToCopy) {
+            const ok = await copyTextToClipboard(textToCopy);
+            if (ok) {
+              triggerCopyFeedback(itemKey);
+            }
+          }
+        }
+      };
+
+      const handleCopyGroupRefPrompt = async (itemKey) => {
+        const globalLang = projectData.globalLang || 'vi';
+        const textToCopy = globalLang === 'vi'
+          ? (projectData.characterReferencePromptVi || projectData.characterReferencePrompt)
+          : projectData.characterReferencePrompt;
+
+        if (!textToCopy) return;
+
+        const ok = await copyTextToClipboard(textToCopy);
+        if (ok) {
+          triggerCopyFeedback(itemKey);
+        }
+      };
+
+      const getScenePromptA = (sp) => {
+        if (!sp) return { promptText: '', displayText: '' };
+        return {
+          promptText: processAdvancedPrompt(sp.initialFramePrompt || '', advConfig.configTextA, advConfig.isActiveA),
+          displayText: processAdvancedPrompt(sp.initialFramePromptVi || sp.initialFramePrompt || '', advConfig.configTextA, advConfig.isActiveA),
+        };
+      };
+
+      const getScenePromptB = (sp) => {
+        if (!sp) return { promptText: '', displayText: '' };
+        return {
+          promptText: processAdvancedPrompt(sp.videoPrompt || '', advConfig.configTextB, advConfig.isActiveB),
+          displayText: processAdvancedPrompt(sp.videoPromptVi || sp.videoPrompt || '', advConfig.configTextB, advConfig.isActiveB),
+        };
+      };
+
+      const rawVideoPromptsMergedVi = (projectData.scenePrompts || [])
+        .map((sp, idx) => {
+          const label = idx === 0 ? `[Ảnh tham chiếu 1 — mở đầu | ${sp.sceneTitle}]` : `[Ảnh tham chiếu ${sp.sceneNumber} — tiếp nối cảnh trước | ${sp.sceneTitle}]`;
+          const rawText = (sp.videoPromptVi || sp.videoPrompt || '').trim();
+          return `${label}\n${rawText}`;
+        })
+        .join('\n\n');
+
+      const rawVideoPromptsMergedEn = (projectData.scenePrompts || [])
+        .map((sp, idx) => {
+          const label = idx === 0 ? `[Ảnh tham chiếu 1 — mở đầu | ${sp.sceneTitle}]` : `[Ảnh tham chiếu ${sp.sceneNumber} — tiếp nối cảnh trước | ${sp.sceneTitle}]`;
+          const rawText = (sp.videoPrompt || '').trim();
+          return `${label}\n${rawText}`;
+        })
+        .join('\n\n');
+
+      const allVideoPromptsMergedVi = processAdvancedPrompt(
+        rawVideoPromptsMergedVi,
+        advConfig.configTextB,
+        advConfig.isActiveB
+      );
+
+      const allVideoPromptsMergedEn = processAdvancedPrompt(
+        rawVideoPromptsMergedEn,
+        advConfig.configTextB,
+        advConfig.isActiveB
+      );
+
+      const handleCopyAllVideoPrompts = async () => {
+        try {
+          const ok = await copyTextToClipboard(allVideoPromptsMergedEn);
+          if (ok) {
+            setCopiedAll(true);
+            setTimeout(() => setCopiedAll(false), 2000);
+          }
+        } catch (err) {
+          console.error('Failed to copy all video prompts: ', err);
+        }
+      };
+
+      return (
+        <div className="max-w-5xl mx-auto py-4 sm:py-6 px-3 sm:px-6 pb-28 space-y-4 sm:space-y-6 relative">
+          {isScriptModifiedAfterGenerate && (
+            <div className="p-3.5 sm:p-4 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-amber-300 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
+              <div className="flex items-center gap-2">
+                <Icons.AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>⚠️ Kịch bản ở Tab 1 đã thay đổi — nội dung dưới đây có thể chưa cập nhật theo, nhấn 'Tạo lại theo kịch bản mới' nếu cần đồng bộ.</span>
+              </div>
+              <button onClick={onGenerateScenePrompts} disabled={isLoading} className="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-xs shrink-0 disabled:opacity-50">
+                {isLoading ? 'Đang tạo lại...' : 'Tạo lại theo kịch bản mới'}
+              </button>
+            </div>
+          )}
+
+          <AdvancedPromptConfig config={advConfig} onChange={setAdvConfig} />
+
+          {projectData.scenePrompts && projectData.scenePrompts.length > 0 ? (
+            <div className="space-y-5 sm:space-y-6">
+              {projectData.scenePrompts.map((sp, idx) => {
+                const formattedA = getScenePromptA(sp);
+                const formattedB = getScenePromptB(sp);
+
+                return (
+                <div key={idx} className="bg-slate-800 border border-slate-700 rounded-2xl p-3.5 sm:p-5 shadow-lg space-y-4 hover:border-slate-600 transition-colors">
+                  {/* Scene Header with Title (Row 1), Location (Row 2), and Characters/All List (Row 3) */}
+                  <div className="border-b border-slate-700/80 pb-3 space-y-2.5">
+                    {/* Row 1: Title & Badge */}
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                      <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center font-bold text-xs sm:text-sm shrink-0">
+                        {sp.sceneNumber < 10 ? `0${sp.sceneNumber}` : sp.sceneNumber}
+                      </span>
+                      <h3 className="font-bold text-slate-100 text-sm sm:text-lg tracking-tight leading-snug">{sp.sceneTitle}</h3>
+                    </div>
+
+                    {/* Row 2: Khối Địa điểm độc lập */}
+                    <div className="flex items-center gap-1.5 bg-slate-900/60 p-2 sm:px-3 rounded-xl border border-slate-700/60 text-xs sm:text-sm text-slate-300">
+                      <Icons.MapPin className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0" />
+                      <span className="font-semibold text-slate-100 min-w-0">{sp.location || 'N/A'}</span>
+                      {sp.location && sp.location !== 'N/A' && (
+                        <button
+                          onClick={() => handleCopyLocationPrompt(sp.location, `loc_${idx}`)}
+                          title={`Sao chép prompt môi trường: ${sp.location}`}
+                          className={`p-1 rounded-md transition-all flex items-center justify-center shrink-0 cursor-pointer ${
+                            copiedItemKey === `loc_${idx}`
+                              ? 'bg-emerald-600/30 text-emerald-400 border border-emerald-500/50'
+                              : 'text-slate-400 hover:text-emerald-400 hover:bg-slate-800'
+                          }`}
+                        >
+                          {copiedItemKey === `loc_${idx}` ? (
+                            <Icons.Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          ) : (
+                            <Icons.Copy className="w-3.5 h-3.5 shrink-0" />
+                          )}
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Row 3: Khối Nhân vật & Ảnh gộp (Dạng danh sách Badge co giãn flex-wrap) */}
+                    {(projectData.characterReferencePrompt || (sp.charactersPresent && sp.charactersPresent.length > 0)) && (
+                      <div className="flex items-center gap-1.5 bg-slate-900/60 p-2 sm:px-3 rounded-xl border border-slate-700/60 text-xs sm:text-sm text-slate-300">
+                        <Icons.Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-400 shrink-0" />
+                        <div className="inline-flex flex-wrap items-center gap-1 min-w-0 flex-1">
+                          {/* Mục Ảnh gộp "All" */}
+                          {projectData.characterReferencePrompt && (
+                            <span className="inline-flex items-center gap-0.5 shrink-0">
+                              <span className="font-semibold text-indigo-300">All</span>
+                              <button
+                                onClick={() => handleCopyGroupRefPrompt(`group_${idx}`)}
+                                title="Sao chép prompt ảnh gộp tất cả nhân vật (16:9)"
+                                className={`p-1 rounded-md transition-all flex items-center justify-center shrink-0 cursor-pointer ${
+                                  copiedItemKey === `group_${idx}`
+                                    ? 'bg-emerald-600/30 text-emerald-400 border border-emerald-500/50'
+                                    : 'text-indigo-400 hover:text-indigo-200 hover:bg-slate-800'
+                                }`}
+                              >
+                                {copiedItemKey === `group_${idx}` ? (
+                                  <Icons.Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                ) : (
+                                  <Icons.Copy className="w-3.5 h-3.5 shrink-0" />
+                                )}
+                              </button>
+                              {sp.charactersPresent && sp.charactersPresent.length > 0 && (
+                                <span className="text-slate-500 mr-0.5 font-normal select-none">,</span>
+                              )}
+                            </span>
+                          )}
+
+                          {/* Danh sách Nhân vật riêng lẻ */}
+                          {sp.charactersPresent && sp.charactersPresent.map((charName, charIdx) => {
+                            const charKey = `char_${idx}__${charIdx}`;
+                            const isLast = charIdx === sp.charactersPresent.length - 1;
+                            return (
+                              <span key={charIdx} className="inline-flex items-center gap-0.5 shrink-0 min-w-0">
+                                <span className="font-semibold text-purple-300 truncate max-w-[100px] sm:max-w-[140px]" title={charName}>
+                                  {charName}
+                                </span>
+                                <button
+                                  onClick={() => handleCopyCharacterPrompt(charName, charKey)}
+                                  title={`Sao chép prompt nhân vật: ${charName}`}
+                                  className={`p-1 rounded-md transition-all flex items-center justify-center shrink-0 cursor-pointer ${
+                                    copiedItemKey === charKey
+                                      ? 'bg-emerald-600/30 text-emerald-400 border border-emerald-500/50'
+                                      : 'text-slate-400 hover:text-purple-300 hover:bg-slate-800'
+                                  }`}
+                                >
+                                  {copiedItemKey === charKey ? (
+                                    <Icons.Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                  ) : (
+                                    <Icons.Copy className="w-3.5 h-3.5 shrink-0" />
+                                  )}
+                                </button>
+                                {!isLast && (
+                                  <span className="text-slate-500 mr-0.5 font-normal select-none">,</span>
+                                )}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+                    <div className="flex flex-col space-y-2 h-full">
+                      <div className="flex items-center gap-1.5 text-[10px] font-bold text-indigo-400 uppercase tracking-widest shrink-0">
+                        <Icons.ImageIcon className="w-4 h-4" />
+                        <span>KHỐI A — PROMPT ẢNH KHỞI ĐẦU CẢNH</span>
+                      </div>
+                      <PromptCard
+                        title="Prompt tạo ảnh"
+                        promptText={formattedA.promptText}
+                        displayText={formattedA.displayText}
+                        copyLabel="Sao chép prompt ảnh"
+                        className="flex-1"
+                        lang={projectData.globalLang || 'vi'}
+                        onLangChange={(newLang) => onUpdateProjectData({ ...projectData, globalLang: newLang })}
+                      />
+                    </div>
+
+                    <div className="flex flex-col space-y-2 h-full">
+                      <div className="flex items-center gap-1.5 text-[10px] font-bold text-amber-400 uppercase tracking-widest shrink-0">
+                        <Icons.Video className="w-4 h-4" />
+                        <span>KHỐI B — PROMPT VIDEO CỦA CẢNH</span>
+                      </div>
+                      <PromptCard
+                        title="Prompt video"
+                        promptText={formattedB.promptText}
+                        displayText={formattedB.displayText}
+                        copyLabel="Sao chép prompt video"
+                        className="flex-1"
+                        lang={projectData.globalLang || 'vi'}
+                        onLangChange={(newLang) => onUpdateProjectData({ ...projectData, globalLang: newLang })}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+              })}
+            </div>
+          ) : (
+            <div className="p-8 text-center text-slate-400 bg-slate-800 border border-slate-700 rounded-2xl shadow-lg">
+              Đang tạo bộ prompt cảnh...
+            </div>
+          )}
+
+          {/* Demo Card Guide Block (Mô phỏng 2 cột giống hệt Card Cảnh) */}
+          <div className="bg-slate-800 border border-slate-700 rounded-2xl p-3.5 sm:p-5 shadow-lg space-y-4 hover:border-slate-600 transition-colors">
+            {/* Header */}
+            <div className="border-b border-slate-700/80 pb-3">
+              <div className="flex items-center gap-2.5 sm:gap-3">
+                <h3 className="font-bold text-slate-100 text-sm sm:text-lg tracking-tight leading-snug">
+                  Hướng dẫn quy trình sử dụng Prompt Cảnh
+                </h3>
+              </div>
+            </div>
+
+            {/* 2 Columns Container */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+              {/* CỘT TRÁI (KHỐI A — PROMPT ẢNH KHỞI ĐẦU CẢNH) */}
+              <div className="flex flex-col space-y-2 h-full">
+                <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-bold text-indigo-400 uppercase tracking-widest shrink-0">
+                  <Icons.ImageIcon className="w-4 h-4" />
+                  <span>Khối A: Hướng dẫn Prompt Tạo Ảnh</span>
+                </div>
+                <div className="bg-slate-900/90 border border-slate-700/80 rounded-xl p-3.5 sm:p-4 text-xs sm:text-sm text-slate-300 space-y-2 flex-1 flex flex-col justify-center leading-relaxed">
+                  <p>1. Copy prompt này dán vào Midjourney / Flux / Ideogram để tạo 1 tấm ảnh tĩnh chuẩn cho cảnh này.</p>
+                  <p>2. Lưu tấm ảnh tạo được về máy để làm ảnh tham chiếu đầu vào (Image Input) cho AI Video.</p>
+                </div>
+              </div>
+
+              {/* CỘT PHẢI (KHỐI B — PROMPT VIDEO CỦA CẢNH) */}
+              <div className="flex flex-col space-y-2 h-full">
+                <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-bold text-amber-400 uppercase tracking-widest shrink-0">
+                  <Icons.Video className="w-4 h-4" />
+                  <span>Khối B: Hướng dẫn Prompt Tạo Video</span>
+                </div>
+                <div className="bg-slate-900/90 border border-slate-700/80 rounded-xl p-3.5 sm:p-4 text-xs sm:text-sm text-slate-300 space-y-2 flex-1 flex flex-col justify-center leading-relaxed">
+                  <p>1. Mở AI Tạo Video (Kling AI, Runway Gen-3, Luma Dream Machine, Vidu...).</p>
+                  <p>2. Tải tấm ảnh ở Khối A lên làm Ảnh gốc (First Frame / Image-to-Video).</p>
+                  <p>3. Copy prompt Khối B này dán vào ô mô tả chuyển động/lời thoại để render ra video hoàn chỉnh.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-lg space-y-3">
+            <div className="flex items-center gap-2 mb-1">
+              <Icons.Layers className="w-5 h-5 text-amber-400" />
+              <h3 className="font-bold text-slate-100 text-base">
+                Video đa ảnh tham chiếu (xem liền mạch toàn bộ cảnh)
+              </h3>
+            </div>
+
+            <PromptCard
+              title="Toàn bộ prompt Khối B nối tiếp theo thứ tự"
+              subtitle="Dùng để rà soát tính liên tục giữa các cảnh, hoặc dán cho công cụ AI video hỗ trợ nạp nhiều ảnh tham chiếu theo thứ tự"
+              promptText={allVideoPromptsMergedEn}
+              displayText={allVideoPromptsMergedVi}
+              badge="Nối tiếp"
+              badgeColor="amber"
+              copyLabel="Sao chép toàn bộ"
+              lang={projectData.globalLang || 'vi'}
+              onLangChange={(newLang) => onUpdateProjectData({ ...projectData, globalLang: newLang })}
+            />
+          </div>
+
+          <div className="pt-4 flex justify-center">
+            <button
+              onClick={onResetProject}
+              className="px-8 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 hover:text-white font-semibold text-sm border border-slate-700 shadow-md flex items-center gap-2 transition-all cursor-pointer"
+            >
+              <Icons.RotateCcw className="w-4 h-4 text-slate-400" />
+              <span>Tạo dự án mới</span>
+            </button>
+          </div>
+
+          {/* Fixed Bottom Action Bar */}
+          <BottomBar
+            onLeftClick={onGoToStep1}
+            isRightDisabled={true}
+          />
+        </div>
+      );
+    };
+
+    // --- MAIN APP COMPONENT ---
+    function App() {
+      const PROJECT_STORAGE_KEY = 'video_script_studio_project';
+
+      const loadSavedProject = () => {
+        try {
+          const saved = localStorage.getItem(PROJECT_STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && typeof parsed === 'object') {
+              return parsed;
+            }
+          }
+        } catch (e) {
+          console.warn('Failed to load saved project state:', e);
+        }
+        return null;
+      };
+
+      const initialSavedRef = useRef(loadSavedProject());
+      const initialSaved = initialSavedRef.current;
+
+      const [currentStep, setCurrentStep] = useState(() => initialSaved?.currentStep ?? 0);
+      const [maxStepReached, setMaxStepReached] = useState(() => initialSaved?.maxStepReached ?? 1);
+      const [isLoading, setIsLoading] = useState(false);
+      const [loadingProgress, setLoadingProgress] = useState(0);
+      const [loadingStatus, setLoadingStatus] = useState('');
+      const [errorMsg, setErrorMsg] = useState(null);
+      const [customApiKey, setCustomApiKey] = useState(() => getStoredApiKey());
+
+      const handleApiKeyChange = (key) => {
+        const trimmed = (key || '').trim();
+        setCustomApiKey(trimmed);
+        saveApiKey(trimmed);
+        if (trimmed) setErrorMsg(null);
+      };
+
+      const ensureApiKeyOrShowError = () => {
+        const key = getStoredApiKey();
+        if (!key) {
+          setErrorMsg('Chưa có Gemini API Key. Vui lòng bấm vào biểu tượng 🔑 ở góc trên bên phải để nhập API Key trước khi sử dụng.');
+          return false;
+        }
+        return true;
+      };
+
+      const progressIntervalRef = useRef(null);
+
+      useEffect(() => {
+        if (!getStoredApiKey()) {
+          setErrorMsg('Chưa có Gemini API Key. Vui lòng bấm vào biểu tượng 🔑 ở góc trên bên phải để nhập API Key trước khi sử dụng.');
+        }
+        return () => { if (progressIntervalRef.current) clearInterval(progressIntervalRef.current); };
+      }, []);
+
+      const startLoading = (initialStatus) => {
+        setIsLoading(true);
+        setLoadingProgress(10);
+        setLoadingStatus(initialStatus);
+        if (progressIntervalRef.current) clearInterval(progressIntervalRef.current);
+
+        progressIntervalRef.current = setInterval(() => {
+          setLoadingProgress((prev) => {
+            if (prev >= 92) return prev;
+            return prev + Math.max(1, Math.floor((95 - prev) / 6));
+          });
+        }, 350);
+      };
+
+      const updateLoadingStatus = (status) => setLoadingStatus(status);
+
+      const stopLoading = () => {
+        if (progressIntervalRef.current) {
+          clearInterval(progressIntervalRef.current);
+          progressIntervalRef.current = null;
+        }
+        setLoadingProgress(100);
+        setTimeout(() => {
+          setIsLoading(false);
+          setLoadingProgress(0);
+          setLoadingStatus('');
+        }, 350);
+      };
+
+      const [rawIdea, setRawIdea] = useState(() => initialSaved?.rawIdea ?? '');
+      const [projectData, setProjectData] = useState(() => initialSaved?.projectData ?? {
+        title: '',
+        characters: [],
+        scriptNarrative: '',
+        scenes: [],
+        style: 'Hiện thực',
+        aspectRatio: '9:16',
+        includeNameTags: false,
+        characterReferencePrompt: '',
+        characterReferencePromptVi: '',
+        individualCharacterPrompts: [],
+        environmentPrompts: [],
+        scenePrompts: [],
+      });
+      const [productInfo, setProductInfo] = useState(() => initialSaved?.productInfo ?? null);
+      const [hasProductFlag, setHasProductFlag] = useState(() => initialSaved?.hasProductFlag ?? false);
+      const [isScriptModifiedAfterGenerate, setIsScriptModifiedAfterGenerate] = useState(
+        () => initialSaved?.isScriptModifiedAfterGenerate ?? false
+      );
+
+      // Auto-save state to localStorage whenever project data or step changes
+      useEffect(() => {
+        const hasContent = rawIdea || projectData.title || (projectData.scenes && projectData.scenes.length > 0) || currentStep > 0;
+        if (hasContent) {
+          const dataToSave = {
+            currentStep,
+            maxStepReached,
+            rawIdea,
+            projectData,
+            productInfo,
+            hasProductFlag,
+            isScriptModifiedAfterGenerate,
+            updatedAt: Date.now(),
+          };
+          try {
+            localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(dataToSave));
+          } catch (e) {
+            console.warn('Failed to save project state to localStorage:', e);
+          }
+        }
+      }, [
+        currentStep,
+        maxStepReached,
+        rawIdea,
+        projectData,
+        productInfo,
+        hasProductFlag,
+        isScriptModifiedAfterGenerate,
+      ]);
+
+      const markScriptAsModified = () => {
+        if (maxStepReached >= 2) setIsScriptModifiedAfterGenerate(true);
+      };
+
+      const handleResetProject = () => {
+        try {
+          localStorage.removeItem(PROJECT_STORAGE_KEY);
+        } catch (e) {
+          console.warn('Failed to remove saved project from localStorage:', e);
+        }
+        setCurrentStep(0);
+        setMaxStepReached(1);
+        setRawIdea('');
+        setProjectData({
+          title: '',
+          characters: [],
+          scriptNarrative: '',
+          scenes: [],
+          style: 'Hiện thực',
+          aspectRatio: '9:16',
+          includeNameTags: false,
+          characterReferencePrompt: '',
+          characterReferencePromptVi: '',
+          individualCharacterPrompts: [],
+          environmentPrompts: [],
+          scenePrompts: [],
+        });
+        setProductInfo(null);
+        setHasProductFlag(false);
+        setErrorMsg(null);
+        setIsScriptModifiedAfterGenerate(false);
+      };
+
+      const handleGenerateScript = async (idea, hasProduct, productImage) => {
+        if (!ensureApiKeyOrShowError()) return;
+        startLoading('Đang gửi ý tưởng tới Gemini AI để khởi tạo kịch bản...');
+        setErrorMsg(null);
+        setRawIdea(idea);
+        setHasProductFlag(hasProduct);
+        setProductInfo(productImage);
+
+        const timer = setTimeout(() => {
+          updateLoadingStatus('Đang cấu trúc tuyến nhân vật & phân cảnh chi tiết...');
+        }, 2500);
+
+        try {
+          const data = await generateScriptClient({
+            idea,
+            hasProduct,
+            productImage: productImage?.dataUrl || null,
+          });
+
+          setProjectData((prev) => ({
+            ...prev,
+            title: data.title || 'Dự án Video Script',
+            characters: data.characters || [],
+            scriptNarrative: data.scriptNarrative || '',
+            scenes: data.scenes || [],
+            characterReferencePrompt: '',
+            individualCharacterPrompts: [],
+            environmentPrompts: [],
+            scenePrompts: [],
+          }));
+
+          setCurrentStep(1);
+          setMaxStepReached((prev) => Math.max(prev, 1));
+          setIsScriptModifiedAfterGenerate(false);
+        } catch (err) {
+          console.error('Error in handleGenerateScript:', err);
+          setErrorMsg(err.message || 'Có lỗi xảy ra khi sinh kịch bản. Vui lòng thử lại.');
+        } finally {
+          clearTimeout(timer);
+          stopLoading();
+        }
+      };
+
+      const handleRegenerateFullScript = async () => {
+        if (!ensureApiKeyOrShowError()) return;
+        startLoading('Đang gọi AI viết lại toàn bộ kịch bản mới...');
+        setErrorMsg(null);
+
+        const timer = setTimeout(() => {
+          updateLoadingStatus('Đang làm mới cốt truyện & danh sách phân cảnh...');
+        }, 2500);
+
+        try {
+          const data = await generateScriptClient({
+            idea: rawIdea,
+            hasProduct: hasProductFlag,
+            productImage: productInfo?.dataUrl || null,
+            isRegenerate: true,
+          });
+
+          setProjectData((prev) => ({
+            ...prev,
+            title: data.title || prev.title,
+            characters: data.characters || [],
+            scriptNarrative: data.scriptNarrative || '',
+            scenes: data.scenes || [],
+            characterReferencePrompt: '',
+            individualCharacterPrompts: [],
+            environmentPrompts: [],
+            scenePrompts: [],
+          }));
+
+          markScriptAsModified();
+        } catch (err) {
+          setErrorMsg(err.message || 'Không thể viết lại toàn bộ kịch bản. Vui lòng thử lại.');
+        } finally {
+          clearTimeout(timer);
+          stopLoading();
+        }
+      };
+
+      const handleRefineScriptWithAi = async (userRequest) => {
+        if (!ensureApiKeyOrShowError()) return;
+        startLoading('Đang gửi yêu cầu điều chỉnh kịch bản tới AI...');
+        setErrorMsg(null);
+
+        const timer = setTimeout(() => {
+          updateLoadingStatus('Đang tinh chỉnh kịch bản theo phản hồi...');
+        }, 2000);
+
+        try {
+          const data = await refineScriptClient({
+            currentData: projectData,
+            userRequest,
+          });
+
+          setProjectData((prev) => ({
+            ...prev,
+            title: data.title || prev.title,
+            characters: data.characters || prev.characters,
+            scriptNarrative: data.scriptNarrative || prev.scriptNarrative,
+            scenes: data.scenes || prev.scenes,
+          }));
+
+          markScriptAsModified();
+        } catch (err) {
+          setErrorMsg(err.message || 'Không thể điều chỉnh kịch bản.');
+        } finally {
+          clearTimeout(timer);
+          stopLoading();
+        }
+      };
+
+      const handleGenerateReferencePrompts = async (overrideStyle, overrideRatio) => {
+        if (!ensureApiKeyOrShowError()) return;
+        startLoading('Đang khởi tạo prompt tham chiếu nhân vật & môi trường...');
+        setErrorMsg(null);
+
+        const targetStyle = overrideStyle || projectData.style;
+        const targetRatio = overrideRatio || projectData.aspectRatio;
+
+        const timer = setTimeout(() => {
+          updateLoadingStatus('Đang chuẩn hóa dạng A-pose, nền trắng & sinh bản dịch song ngữ...');
+        }, 2500);
+
+        try {
+          const data = await generateReferencePromptsClient({
+            characters: projectData.characters,
+            scenes: projectData.scenes,
+            style: targetStyle,
+            aspectRatio: targetRatio,
+            includeNameTags: projectData.includeNameTags ?? false,
+          });
+
+          setProjectData((prev) => ({
+            ...prev,
+            style: targetStyle,
+            aspectRatio: targetRatio,
+            includeNameTags: prev.includeNameTags ?? false,
+            characterReferencePrompt: data.characterReferencePrompt || '',
+            characterReferencePromptVi: data.characterReferencePromptVi || '',
+            individualCharacterPrompts: data.individualCharacterPrompts || [],
+            environmentPrompts: data.environmentPrompts || [],
+          }));
+
+          setIsScriptModifiedAfterGenerate(false);
+
+          if (currentStep === 1) {
+            setCurrentStep(2);
+            setMaxStepReached((prev) => Math.max(prev, 2));
+          }
+        } catch (err) {
+          setErrorMsg(err.message || 'Lỗi khi sinh prompt tham chiếu.');
+        } finally {
+          clearTimeout(timer);
+          stopLoading();
+        }
+      };
+
+      const handleGenerateScenePrompts = async () => {
+        if (!ensureApiKeyOrShowError()) return;
+        startLoading('Đang tổng hợp kịch bản & khởi tạo prompt từng cảnh phim...');
+        setErrorMsg(null);
+
+        const timer = setTimeout(() => {
+          updateLoadingStatus('Đang phân chia Khối A (Ảnh tĩnh) & Khối B (Video chuyển động)...');
+        }, 2500);
+
+        try {
+          const data = await generateScenePromptsClient({
+            scenes: projectData.scenes,
+            characters: projectData.characters,
+            style: projectData.style,
+            aspectRatio: projectData.aspectRatio,
+            characterReferencePrompt: projectData.characterReferencePrompt,
+            environmentPrompts: projectData.environmentPrompts,
+          });
+
+          setProjectData((prev) => ({
+            ...prev,
+            scenePrompts: data.scenePrompts || [],
+          }));
+
+          setIsScriptModifiedAfterGenerate(false);
+          setCurrentStep(3);
+          setMaxStepReached(3);
+        } catch (err) {
+          setErrorMsg(err.message || 'Lỗi khi sinh prompt từng cảnh.');
+        } finally {
+          clearTimeout(timer);
+          stopLoading();
+        }
+      };
+
+      const hasSavedProject = Boolean(
+        rawIdea || projectData.title || (projectData.scenes && projectData.scenes.length > 0) || currentStep > 0
+      );
+
+      return (
+        <div className="min-h-screen flex flex-col bg-slate-900 text-slate-100 font-sans antialiased">
+          <Header
+            currentStep={currentStep}
+            onStepClick={(step) => setCurrentStep(step)}
+            maxStepReached={maxStepReached}
+            customApiKey={customApiKey}
+            onApiKeyChange={handleApiKeyChange}
+            onResetProject={handleResetProject}
+            hasSavedProject={hasSavedProject}
+            globalLang={projectData.globalLang || 'vi'}
+            onGlobalLangChange={(lang) => setProjectData((prev) => ({ ...prev, globalLang: lang }))}
+          />
+
+          <ProgressBar
+            isLoading={isLoading}
+            progress={loadingProgress}
+            statusText={loadingStatus}
+          />
+
+          <main className="flex-1 transition-all duration-300">
+            {errorMsg && (
+              <div className="max-w-5xl mx-auto mt-4 px-4 sm:px-6">
+                <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-2xl text-rose-300 text-xs font-semibold flex items-center justify-between gap-3 shadow-lg">
+                  <span>{errorMsg}</span>
+                  <button onClick={() => setErrorMsg(null)} className="px-2.5 py-1 bg-rose-500/20 text-rose-200 rounded-lg text-xs">
+                    Đóng
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {currentStep === 0 && (
+              <Step0InputIdea
+                onGenerateScript={handleGenerateScript}
+                isLoading={isLoading}
+              />
+            )}
+
+            {currentStep === 1 && (
+              <Step1Script
+                projectData={projectData}
+                onUpdateProjectData={(newData) => {
+                  setProjectData(newData);
+                  markScriptAsModified();
+                }}
+                onRefineWithAi={handleRefineScriptWithAi}
+                onRegenerateFullScript={handleRegenerateFullScript}
+                onNextStep={() => handleGenerateReferencePrompts()}
+                isLoading={isLoading}
+              />
+            )}
+
+            {currentStep === 2 && (
+              <Step2ReferencePrompts
+                projectData={projectData}
+                onUpdateProjectData={(newData) => setProjectData(newData)}
+                onGenerateReferencePrompts={handleGenerateReferencePrompts}
+                onNextStep={handleGenerateScenePrompts}
+                onGoToStep1={() => setCurrentStep(1)}
+                isScriptModifiedAfterGenerate={isScriptModifiedAfterGenerate}
+                isLoading={isLoading}
+              />
+            )}
+
+            {currentStep === 3 && (
+              <Step3ScenePrompts
+                projectData={projectData}
+                onUpdateProjectData={(newData) => setProjectData(newData)}
+                onResetProject={handleResetProject}
+                onGenerateScenePrompts={handleGenerateScenePrompts}
+                onGoToStep1={() => setCurrentStep(1)}
+                isScriptModifiedAfterGenerate={isScriptModifiedAfterGenerate}
+                isLoading={isLoading}
+              />
+            )}
+          </main>
+
+          <footer className="px-3 sm:px-6 py-2 sm:py-3 bg-slate-900 border-t border-slate-800/80 flex flex-col sm:flex-row justify-between items-center gap-2 text-[10px] sm:text-xs text-slate-400 uppercase tracking-wider mt-auto w-full pb-20 sm:pb-3">
+            <div className="flex flex-row items-center justify-center gap-3 sm:gap-4 w-full sm:w-auto">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
+                <span className="font-semibold text-slate-300">Gemini API Sẵn sàng</span>
+              </div>
+              <span className="text-slate-700 hidden sm:inline">•</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <div className="w-2 h-2 rounded-full bg-indigo-500"></div>
+                <span className="font-semibold text-slate-300">Client-side Standalone</span>
+              </div>
+            </div>
+            <p className="text-[9px] sm:text-[10px] text-slate-500 uppercase tracking-widest text-center sm:text-right">
+              © 2024 Video Script Studio
+            </p>
+          </footer>
+        </div>
+      );
+    }
+
+    const rootElement = document.getElementById('root');
+    const root = ReactDOM.createRoot(rootElement);
+    root.render(<App />);
+  </script>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', function () {
+      try {
+        var sourceEl = document.getElementById('app-source');
+        if (!sourceEl) return;
+        var sourceCode = sourceEl.textContent;
+        var compiled = Babel.transform(sourceCode, {
+          presets: [
+            ['react', { runtime: 'classic' }]
+          ]
+        }).code;
+        var scriptEl = document.createElement('script');
+        scriptEl.text = compiled;
+        document.body.appendChild(scriptEl);
+      } catch (err) {
+        console.error('Lỗi biên dịch Babel trong standalone.html:', err);
+        var root = document.getElementById('root');
+        if (root) {
+          root.innerHTML = '<div style="color:red;padding:2rem;font-family:sans-serif;background:#0f172a;min-height:100vh;"><h3>Lỗi khởi chạy ứng dụng:</h3><pre>' + (err.stack || err.message || err) + '</pre></div>';
+        }
+      }
+    });
+  </script>
+</body>
+</html>
